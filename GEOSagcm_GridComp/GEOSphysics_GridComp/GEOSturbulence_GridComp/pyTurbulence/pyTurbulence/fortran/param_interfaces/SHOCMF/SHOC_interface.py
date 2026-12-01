@@ -115,14 +115,14 @@ class SHOCGEOSInterface(UserCode):
         with TimedCUDAProfiler("SHOC", {}):
             with TimedCUDAProfiler("SHOC - State copy", {}):
                 self._managed_state.fortran_to_ndsl()
-                self._managed_state.record("SHOC-In")
+                #self._managed_state.record("SHOC-In")
 
             with TimedCUDAProfiler("SHOC Numerics", {}):
                 self._shoc(self._managed_state.ndsl_state)
 
             with TimedCUDAProfiler("SHOC - State copy-back", {}):
                 self._managed_state.ndsl_to_fortran()
-                self._managed_state.record("SHOC-Out")
+                #self._managed_state.record("SHOC-Out")
 
     def finalize(self, mapl_state, import_state, export_state) -> None:
         assert self._managed_state

@@ -87,15 +87,15 @@ class SHOCGEOSInterface_NOOP_In(UserCode):
         with TimedCUDAProfiler("SHOC", {}):
             with TimedCUDAProfiler("SHOC - State copy", {}):
                 self._managed_state.fortran_to_ndsl()
-                print("SAVING STATE NOOP IN RECORDER")
-                self._managed_state.record("SHOC-Fortran-In")
+                #print("SAVING STATE NOOP IN RECORDER")
+                #self._managed_state.record("SHOC-Fortran-In")
 
 
     def finalize(self, mapl_state, import_state, export_state) -> None:
         rank = MPI.COMM_WORLD.Get_rank()  # Get the rank of the current process
-        if rank == 0:
-            print(f"Rank {rank}: FINALIZING NETCDF STATE RECORDER")
-            self._managed_state.save_recorded()  # type: ignore[unreachable]
+        #if rank == 0:
+        #    print(f"Rank {rank}: FINALIZING NETCDF STATE RECORDER")
+        #    self._managed_state.save_recorded()  # type: ignore[unreachable]
 
 
 CODE = SHOCGEOSInterface_NOOP_In("SHOC")
