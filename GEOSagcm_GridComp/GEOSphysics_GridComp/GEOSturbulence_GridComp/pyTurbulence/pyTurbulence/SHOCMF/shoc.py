@@ -1137,7 +1137,13 @@ class RUN_SHOC(NDSLRuntime):
         )
 
 
-        print(self.locals.adzi.view[:,:,71],flush=True)
+        import numpy as np
+        adzi_np = self.locals.adzi.view[:, :, :]
+        adzi_np = adzi_np.get() if hasattr(adzi_np, "get") else np.asarray(adzi_np)
+        zero_idx = np.argwhere(adzi_np == 0)
+        print("adzi: zeros =", len(zero_idx), "min =", adzi_np.min(), "max =", adzi_np.max(), flush=True)
+        if zero_idx.size > 0:
+            print("first (i, j, k) zeros:", zero_idx[:50], flush=True)
 
         self._eddy_length2(
             adzi=self.locals.adzi,
