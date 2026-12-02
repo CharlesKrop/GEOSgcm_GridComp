@@ -1111,6 +1111,21 @@ class RUN_SHOC(NDSLRuntime):
             "PLO": self._locals.PLO,
             "tabs": self._locals.tabs,
             "PLE": self._state.input.PLE,
+            "adzi": self._locals.adzi,
+            "bet": self._locals.bet,
+            "qcl": self._locals.qcl,
+            "qci": self._locals.qci,
+            "qpl": self._locals.qpl,
+            "qpi": self._locals.qpi,
+            "cld_sgs": self._locals.cld_sgs,
+            "hl": self._locals.hl,
+            "total_water": self._locals.total_water,
+            "brunt": self._locals.brunt,
+            "brunt2": self._locals.brunt2,
+            "brunt_edge": self._locals.brunt_edge,
+            "qv": self._locals.qv,
+            "zl": self._locals.zl,
+            "DRYCBLH": self._state.input.DRYCBLH,
         }.items():
             _report(name, field)
                 
