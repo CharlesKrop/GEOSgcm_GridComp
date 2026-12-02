@@ -979,6 +979,9 @@ class RUN_SHOC(NDSLRuntime):
         Arguments:
             state: SHOCMFState
         """
+
+        # Reset locals
+        # Put them in a stencil
         
         self._setup_preliminary_inputs(
             ZLE=self._state.input.ZLE,
@@ -1083,6 +1086,30 @@ class RUN_SHOC(NDSLRuntime):
             tkesbshear=self._locals.tkesbshear,
             tkesbbuoy=self._locals.tkesbbuoy,
         )
+
+        import numpy as np
+
+        def _host(a):
+            return a.get() if hasattr(a, "get") else np.asarray(a)
+
+        checks = {
+            "prsl": self._locals.prsl,
+            "PLO": self._locals.PLO,
+            "PLE": self._state.input.PLE,
+            "tabs": self._locals.tabs,
+        }
+        for name, field in checks.items():
+            arr = _host(field.view[:, :, :])
+            top = arr[:, :, -1]
+            zero_idx = np.argwhere(arr == 0)
+            n_bad = np.count_nonzero(~np.isfinite(arr))
+            if zero_idx.size > 0 or n_bad > 0:
+                print(
+                    f"{name}: shape={arr.shape} zeros={len(zero_idx)} "
+                    f"top_zeros={np.count_nonzero(top == 0)} nonfinite={n_bad}",
+                    flush=True,
+                )
+                print(f"{name} first zero (i, j, k):", zero_idx[:20].tolist(), flush=True)
 
         self._eddy_length2(
             adzi=self._locals.adzi,
