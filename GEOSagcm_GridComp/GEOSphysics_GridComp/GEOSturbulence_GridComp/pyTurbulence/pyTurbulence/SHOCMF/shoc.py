@@ -1137,7 +1137,7 @@ class RUN_SHOC(NDSLRuntime):
         )
 
 
-        print(self.locals.adzi.data[:,:,71],flush=True)
+        print(self.locals.adzi.view[:,:,71],flush=True)
 
         self._eddy_length2(
             adzi=self.locals.adzi,
