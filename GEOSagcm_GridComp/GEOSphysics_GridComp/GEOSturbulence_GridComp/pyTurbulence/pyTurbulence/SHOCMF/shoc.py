@@ -1092,24 +1092,28 @@ class RUN_SHOC(NDSLRuntime):
         def _host(a):
             return a.get() if hasattr(a, "get") else np.asarray(a)
 
-        checks = {
-            "prsl": self._locals.prsl,
-            "PLO": self._locals.PLO,
-            "PLE": self._state.input.PLE,
-            "tabs": self._locals.tabs,
-        }
-        for name, field in checks.items():
-            arr = _host(field.view[:, :, :])
-            top = arr[:, :, -1]
-            zero_idx = np.argwhere(arr == 0)
-            n_bad = np.count_nonzero(~np.isfinite(arr))
-            if zero_idx.size > 0 or n_bad > 0:
+        def _report(name, field):
+            full = _host(field.field[:])
+            view = _host(field.view[:])
+            full_zeros = np.count_nonzero(full == 0)
+            view_zeros = np.count_nonzero(view == 0)
+            nonfinite = np.count_nonzero(~np.isfinite(full))
+            if full_zeros or nonfinite:
                 print(
-                    f"{name}: shape={arr.shape} zeros={len(zero_idx)} "
-                    f"top_zeros={np.count_nonzero(top == 0)} nonfinite={n_bad}",
+                    f"{name}: full={full.shape} view={view.shape} "
+                    f"zeros_interior={view_zeros} zeros_halo={full_zeros - view_zeros} "
+                    f"nonfinite={nonfinite}",
                     flush=True,
                 )
-                print(f"{name} first zero (i, j, k):", zero_idx[:20].tolist(), flush=True)
+
+        for name, field in {
+            "prsl": self._locals.prsl,
+            "PLO": self._locals.PLO,
+            "tabs": self._locals.tabs,
+            "PLE": self._state.input.PLE,
+        }.items():
+            _report(name, field)
+                
 
         self._eddy_length2(
             adzi=self._locals.adzi,
