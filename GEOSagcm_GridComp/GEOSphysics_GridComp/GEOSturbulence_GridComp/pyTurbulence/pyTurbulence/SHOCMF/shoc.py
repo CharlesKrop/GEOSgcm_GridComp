@@ -1154,6 +1154,17 @@ class RUN_SHOC(NDSLRuntime):
             esw=self._esw,
         )
 
+        def _h(a):
+            return a.get() if hasattr(a, "get") else np.asarray(a)
+
+        tke = _h(self._locals.tke.field[:])
+        brunt2 = _h(self._locals.brunt2.field[:])
+        zl = _h(self._locals.zl.field[:])
+        print("tke<0:", np.count_nonzero(tke < 0), "nonfinite:", np.count_nonzero(~np.isfinite(tke)), flush=True)
+        print("brunt2<0:", np.count_nonzero(brunt2 < 0), "brunt2==0:", np.count_nonzero(brunt2 == 0),
+            "nonfinite:", np.count_nonzero(~np.isfinite(brunt2)), flush=True)
+        print("zl==0:", np.count_nonzero(zl == 0), flush=True)
+
         self._eddy_length3(
             tke=self._locals.tke,
             thv=self._locals.thv,
