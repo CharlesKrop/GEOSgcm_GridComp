@@ -992,56 +992,56 @@ class RUN_SHOC(NDSLRuntime):
         """
 
         # Reset locals
-        self._set_value_k_interface(self._locals.zi, Float(0.0))
-        self._set_value_k_interface(self._locals.adzi, Float(0.0))
-        self._set_value_k_interface(self._locals.RI, Float(0.0))
-        self._set_value_k_interface(self._locals.prnum, Float(0.0))
-        self._set_value_k_interface(self._locals.brunt_edge, Float(0.0))
-        self._set_value_k_interface(self._locals.ZL0, Float(0.0))
+        # self._set_value_k_interface(self._locals.zi, Float(0.0))
+        # self._set_value_k_interface(self._locals.adzi, Float(0.0))
+        # self._set_value_k_interface(self._locals.RI, Float(0.0))
+        # self._set_value_k_interface(self._locals.prnum, Float(0.0))
+        # self._set_value_k_interface(self._locals.brunt_edge, Float(0.0))
+        # self._set_value_k_interface(self._locals.ZL0, Float(0.0))
 
-        self._set_value_3d(self._locals.zl, Float(0.0))
-        self._set_value_3d(self._locals.tkh, Float(0.0))
-        self._set_value_3d(self._locals.prsl, Float(0.0))
-        self._set_value_3d(self._locals.u, Float(0.0))
-        self._set_value_3d(self._locals.v, Float(0.0))
-        self._set_value_3d(self._locals.omega, Float(0.0))
-        self._set_value_3d(self._locals.tabs, Float(0.0))
-        self._set_value_3d(self._locals.qwv, Float(0.0))
-        self._set_value_3d(self._locals.qcl, Float(0.0))
-        self._set_value_3d(self._locals.qci, Float(0.0))
-        self._set_value_3d(self._locals.cld_sgs, Float(0.0))
-        self._set_value_3d(self._locals.tke, Float(0.0))
-        self._set_value_3d(self._locals.wthv_sec, Float(0.0))
-        self._set_value_3d(self._locals.wthv_mf, Float(0.0))
-        self._set_value_3d(self._locals.qv, Float(0.0))
-        self._set_value_3d(self._locals.thv, Float(0.0))
-        self._set_value_3d(self._locals.qpl, Float(0.0))
-        self._set_value_3d(self._locals.qpi, Float(0.0))
-        self._set_value_3d(self._locals.total_water, Float(0.0))
-        self._set_value_3d(self._locals.prespot, Float(0.0))
-        self._set_value_3d(self._locals.hl, Float(0.0))
-        self._set_value_3d(self._locals.adzl, Float(0.0))
-        self._set_value_3d(self._locals.def2, Float(0.0))
-        self._set_value_3d(self._locals.tkesbdiss, Float(0.0))
-        self._set_value_3d(self._locals.tkesbshear, Float(0.0))
-        self._set_value_3d(self._locals.tkesbbuoy, Float(0.0))
-        self._set_value_3d(self._locals.brunt2, Float(0.0))
-        self._set_value_3d(self._locals.smixt, Float(0.0))
-        self._set_value_3d(self._locals.smixt1, Float(0.0))
-        self._set_value_3d(self._locals.smixt2, Float(0.0))
-        self._set_value_3d(self._locals.smixt3, Float(0.0))
-        self._set_value_3d(self._locals.brunt, Float(0.0))
-        self._set_value_3d(self._locals.tscale1, Float(0.0))
-        self._set_value_3d(self._locals.isotropy, Float(0.0))
-        self._set_value_3d(self._locals.bet, Float(0.0))
-        self._set_value_3d(self._locals.dtqw, Float(0.0))
-        self._set_value_3d(self._locals.dtqi, Float(0.0))
-        self._set_value_3d(self._locals.gamaz, Float(0.0))
-        self._set_value_3d(self._locals.QL, Float(0.0))
-        self._set_value_3d(self._locals.QI, Float(0.0))
-        self._set_value_3d(self._locals.QA, Float(0.0))
-        self._set_value_3d(self._locals.Z, Float(0.0))
-        self._set_value_3d(self._locals.PLO, Float(0.0))
+        # self._set_value_3d(self._locals.zl, Float(0.0))
+        # self._set_value_3d(self._locals.tkh, Float(0.0))
+        # self._set_value_3d(self._locals.prsl, Float(0.0))
+        # self._set_value_3d(self._locals.u, Float(0.0))
+        # self._set_value_3d(self._locals.v, Float(0.0))
+        # self._set_value_3d(self._locals.omega, Float(0.0))
+        # self._set_value_3d(self._locals.tabs, Float(0.0))
+        # self._set_value_3d(self._locals.qwv, Float(0.0))
+        # self._set_value_3d(self._locals.qcl, Float(0.0))
+        # self._set_value_3d(self._locals.qci, Float(0.0))
+        # self._set_value_3d(self._locals.cld_sgs, Float(0.0))
+        # self._set_value_3d(self._locals.tke, Float(0.0))
+        # self._set_value_3d(self._locals.wthv_sec, Float(0.0))
+        # self._set_value_3d(self._locals.wthv_mf, Float(0.0))
+        # self._set_value_3d(self._locals.qv, Float(0.0))
+        # self._set_value_3d(self._locals.thv, Float(0.0))
+        # self._set_value_3d(self._locals.qpl, Float(0.0))
+        # self._set_value_3d(self._locals.qpi, Float(0.0))
+        # self._set_value_3d(self._locals.total_water, Float(0.0))
+        # self._set_value_3d(self._locals.prespot, Float(0.0))
+        # self._set_value_3d(self._locals.hl, Float(0.0))
+        # self._set_value_3d(self._locals.adzl, Float(0.0))
+        # self._set_value_3d(self._locals.def2, Float(0.0))
+        # self._set_value_3d(self._locals.tkesbdiss, Float(0.0))
+        # self._set_value_3d(self._locals.tkesbshear, Float(0.0))
+        # self._set_value_3d(self._locals.tkesbbuoy, Float(0.0))
+        # self._set_value_3d(self._locals.brunt2, Float(0.0))
+        # self._set_value_3d(self._locals.smixt, Float(0.0))
+        # self._set_value_3d(self._locals.smixt1, Float(0.0))
+        # self._set_value_3d(self._locals.smixt2, Float(0.0))
+        # self._set_value_3d(self._locals.smixt3, Float(0.0))
+        # self._set_value_3d(self._locals.brunt, Float(0.0))
+        # self._set_value_3d(self._locals.tscale1, Float(0.0))
+        # self._set_value_3d(self._locals.isotropy, Float(0.0))
+        # self._set_value_3d(self._locals.bet, Float(0.0))
+        # self._set_value_3d(self._locals.dtqw, Float(0.0))
+        # self._set_value_3d(self._locals.dtqi, Float(0.0))
+        # self._set_value_3d(self._locals.gamaz, Float(0.0))
+        # self._set_value_3d(self._locals.QL, Float(0.0))
+        # self._set_value_3d(self._locals.QI, Float(0.0))
+        # self._set_value_3d(self._locals.QA, Float(0.0))
+        # self._set_value_3d(self._locals.Z, Float(0.0))
+        # self._set_value_3d(self._locals.PLO, Float(0.0))
         
         self._setup_preliminary_inputs(
             ZLE=self._state.input.ZLE,
@@ -1146,50 +1146,7 @@ class RUN_SHOC(NDSLRuntime):
             tkesbshear=self._locals.tkesbshear,
             tkesbbuoy=self._locals.tkesbbuoy,
         )
-
-        import numpy as np
-
-        def _host(a):
-            return a.get() if hasattr(a, "get") else np.asarray(a)
-
-        def _report(name, field):
-            full = _host(field.field[:])
-            view = _host(field.view[:])
-            full_zeros = np.count_nonzero(full == 0)
-            view_zeros = np.count_nonzero(view == 0)
-            nonfinite = np.count_nonzero(~np.isfinite(full))
-            if full_zeros or nonfinite:
-                print(
-                    f"{name}: full={full.shape} view={view.shape} "
-                    f"zeros_interior={view_zeros} zeros_halo={full_zeros - view_zeros} "
-                    f"nonfinite={nonfinite}",
-                    flush=True,
-                )
-
-        for name, field in {
-            "prsl": self._locals.prsl,
-            "PLO": self._locals.PLO,
-            "tabs": self._locals.tabs,
-            "PLE": self._state.input.PLE,
-            "adzi": self._locals.adzi,
-            "bet": self._locals.bet,
-            "qcl": self._locals.qcl,
-            "qci": self._locals.qci,
-            "qpl": self._locals.qpl,
-            "qpi": self._locals.qpi,
-            "cld_sgs": self._locals.cld_sgs,
-            "hl": self._locals.hl,
-            "total_water": self._locals.total_water,
-            "brunt": self._locals.brunt,
-            "brunt2": self._locals.brunt2,
-            "brunt_edge": self._locals.brunt_edge,
-            "qv": self._locals.qv,
-            "zl": self._locals.zl,
-            "DRYCBLH": self._state.input.DRYCBLH,
-        }.items():
-            _report(name, field)
                 
-
         self._eddy_length2(
             adzi=self._locals.adzi,
             bet=self._locals.bet,
@@ -1214,16 +1171,6 @@ class RUN_SHOC(NDSLRuntime):
             esw=self._esw,
         )
 
-        def _h(a):
-            return a.get() if hasattr(a, "get") else np.asarray(a)
-
-        tke = _h(self._locals.tke.field[:])
-        brunt2 = _h(self._locals.brunt2.field[:])
-        zl = _h(self._locals.zl.field[:])
-        print("tke<0:", np.count_nonzero(tke < 0), "nonfinite:", np.count_nonzero(~np.isfinite(tke)), flush=True)
-        print("brunt2<0:", np.count_nonzero(brunt2 < 0), "brunt2==0:", np.count_nonzero(brunt2 == 0),
-            "nonfinite:", np.count_nonzero(~np.isfinite(brunt2)), flush=True)
-        print("zl==0:", np.count_nonzero(zl == 0), flush=True)
 
         self._eddy_length3(
             tke=self._locals.tke,
