@@ -548,11 +548,11 @@ def eddy_length3(
             smixt2 = sqrt(l_par*400.*tkes)*LENFAC2
             smixt3 = max(0.05,tkes)*LENFAC3/(sqrt(brunt2))
 
-    # with computation(PARALLEL), interval(0,-1):
-    #     if LENOPT < 4:
-    #         smixt1 = min(constants.max_eddy_length_scale,smixt1)
-    #         smixt2 = min(constants.max_eddy_length_scale,smixt2)
-    #         smixt3 = min(constants.max_eddy_length_scale,smixt3)
+    with computation(PARALLEL), interval(0,-1):
+        if LENOPT < 4:
+            smixt1 = min(constants.max_eddy_length_scale,smixt1)
+            smixt2 = min(constants.max_eddy_length_scale,smixt2)
+            smixt3 = min(constants.max_eddy_length_scale,smixt3)
             
     # with computation(PARALLEL), interval(0,-1):
     #     if LENOPT == 1:
