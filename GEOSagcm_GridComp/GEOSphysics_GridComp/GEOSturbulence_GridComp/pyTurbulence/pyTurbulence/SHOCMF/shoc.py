@@ -1042,6 +1042,56 @@ class RUN_SHOC(NDSLRuntime):
         # self._set_value_3d(self._locals.QA, Float(0.0))
         # self._set_value_3d(self._locals.Z, Float(0.0))
         # self._set_value_3d(self._locals.PLO, Float(0.0))
+
+        self._locals.zi = 0
+        self._locals.zl = 0
+        self._locals.tkh = 0
+        self._locals.prsl = 0
+        self._locals.u = 0
+        self._locals.v = 0
+        self._locals.omega = 0
+        self._locals.tabs = 0
+        self._locals.qwv = 0
+        self._locals.qcl = 0
+        self._locals.qci = 0
+        self._locals.cld_sgs = 0
+        self._locals.tke = 0
+        self._locals.wthv_sec = 0
+        self._locals.wthv_mf = 0
+        self._locals.qv = 0
+        self._locals.thv = 0
+        self._locals.qpl = 0
+        self._locals.qpi = 0
+        self._locals.total_water = 0
+        self._locals.prespot = 0
+        self._locals.hl = 0
+        self._locals.adzi = 0
+        self._locals.adzl = 0
+        self._locals.def2 = 0
+        self._locals.RI = 0
+        self._locals.prnum = 0
+        self._locals.tkesbdiss = 0
+        self._locals.tkesbshear = 0
+        self._locals.tkesbbuoy = 0
+        self._locals.brunt2 = 0
+        self._locals.smixt = 0
+        self._locals.smixt1 = 0
+        self._locals.smixt2 = 0
+        self._locals.smixt3 = 0
+        self._locals.brunt = 0
+        self._locals.tscale1 = 0
+        self._locals.brunt_edge = 0
+        self._locals.isotropy = 0
+        self._locals.bet = 0
+        self._locals.dtqw = 0
+        self._locals.dtqi = 0
+        self._locals.gamaz = 0
+        self._locals.ZL0 = 0
+        self._locals.QL = 0
+        self._locals.QI = 0
+        self._locals.QA = 0
+        self._locals.Z = 0
+        self._locals.PLO = 0
         
         self._setup_preliminary_inputs(
             ZLE=self._state.input.ZLE,
