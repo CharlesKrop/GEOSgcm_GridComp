@@ -525,19 +525,19 @@ def eddy_length3(
         else:
             l_par = zl.at(K=kk)
     
-    # with computation(PARALLEL), interval(0,-1):
-    #     kk = K
-    #     wrk = thv-0.2 
-    #     while kk > 0 and wrk < thv.at(K=kk):
-    #         kk = kk-1
-    #     if kk == 0 and wrk < thv.at(K=0): 
-    #         kk = kk-1
-    #     kk = kk+1
+    with computation(PARALLEL), interval(0,-1):
+        kk = K
+        wrk = thv-0.2 
+        while kk > 0 and wrk < thv.at(K=kk):
+            kk = kk-1
+        if kk == 0 and wrk < thv.at(K=0): 
+            kk = kk-1
+        kk = kk+1
 
-    #     if abs(thv.at(K=kk+1)-thv.at(K=kk)) > 0.01:
-    #         l_par = l_par - zl.at(K=kk) + max(0.,(thv.at(K=kk)-wrk)* (zl.at(K=kk+1)-zl.at(K=kk))/(thv.at(K=kk+1)-thv.at(K=kk)))
-    #     else:
-    #         l_par = l_par - zl.at(K=kk)
+        if abs(thv.at(K=kk+1)-thv.at(K=kk)) > 0.01:
+            l_par = l_par - zl.at(K=kk) + max(0.,(thv.at(K=kk)-wrk)* (zl.at(K=kk+1)-zl.at(K=kk))/(thv.at(K=kk+1)-thv.at(K=kk)))
+        else:
+            l_par = l_par - zl.at(K=kk)
 
     # with computation(PARALLEL), interval(0,-1):
     #     l_par = max(min(l_par,1500.),25.)  
