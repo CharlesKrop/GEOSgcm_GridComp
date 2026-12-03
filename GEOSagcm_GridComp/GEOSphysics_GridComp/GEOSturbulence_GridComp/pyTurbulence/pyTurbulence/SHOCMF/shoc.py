@@ -539,14 +539,14 @@ def eddy_length3(
         else:
             l_par = l_par - zl.at(K=kk)
 
-    # with computation(PARALLEL), interval(0,-1):
-    #     l_par = max(min(l_par,1500.),25.)  
+    with computation(PARALLEL), interval(0,-1):
+        l_par = max(min(l_par,1500.),25.)  
 
-    # with computation(PARALLEL), interval(0,-1):
-    #     if LENOPT < 4:
-    #         smixt1 = constants.vonk*zl*LENFAC1
-    #         smixt2 = sqrt(l_par*400.*tkes)*LENFAC2
-    #         smixt3 = max(0.05,tkes)*LENFAC3/(sqrt(brunt2))
+    with computation(PARALLEL), interval(0,-1):
+        if LENOPT < 4:
+            smixt1 = constants.vonk*zl*LENFAC1
+            smixt2 = sqrt(l_par*400.*tkes)*LENFAC2
+            smixt3 = max(0.05,tkes)*LENFAC3/(sqrt(brunt2))
 
     # with computation(PARALLEL), interval(0,-1):
     #     if LENOPT < 4:
