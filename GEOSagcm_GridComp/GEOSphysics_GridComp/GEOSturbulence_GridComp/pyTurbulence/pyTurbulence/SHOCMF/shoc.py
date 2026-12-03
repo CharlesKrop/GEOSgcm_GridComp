@@ -2,6 +2,7 @@ from ndsl import Local, NDSLRuntime, OptimizationConfig, QuantityFactory, Stenci
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM
 from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, computation, exp, interval, sqrt, tanh
 from ndsl.dsl.typing import FloatField, FloatFieldIJ, Int, Float
+from ndsl.stencils.basic_operations import set_value
 
 from pyTurbulence.SHOCMF.config import SHOCMFConfiguration
 from pyTurbulence.SHOCMF.locals import SHOCMFLocals
@@ -959,6 +960,16 @@ class RUN_SHOC(NDSLRuntime):
             compute_dims=[I_DIM, J_DIM, K_DIM],
         )
 
+        self._set_value_k_interface = self._stencil_factory.from_dims_halo(
+            func=set_value,
+            compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
+        )
+
+        self._set_value_3d = self._stencil_factory.from_dims_halo(
+            func=set_value,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+        )
+
         saturation_vapor_pressure_table = get_saturation_vapor_pressure_table(self._stencil_factory)
         self._esw = saturation_vapor_pressure_table.esw
         self._ese = saturation_vapor_pressure_table.ese
@@ -981,56 +992,56 @@ class RUN_SHOC(NDSLRuntime):
         """
 
         # Reset locals
-        # Put them in a stencil
-        self._locals.zi = 0
-        self._locals.zl = 0
-        self._locals.tkh = 0
-        self._locals.prsl = 0
-        self._locals.u = 0
-        self._locals.v = 0
-        self._locals.omega = 0
-        self._locals.tabs = 0
-        self._locals.qwv = 0
-        self._locals.qcl = 0
-        self._locals.qci = 0
-        self._locals.cld_sgs = 0
-        self._locals.tke = 0
-        self._locals.wthv_sec = 0
-        self._locals.wthv_mf = 0
-        self._locals.qv = 0
-        self._locals.thv = 0
-        self._locals.qpl = 0
-        self._locals.qpi = 0
-        self._locals.total_water = 0
-        self._locals.prespot = 0
-        self._locals.hl = 0
-        self._locals.adzi = 0
-        self._locals.adzl = 0
-        self._locals.def2 = 0
-        self._locals.RI = 0
-        self._locals.prnum = 0
-        self._locals.tkesbdiss = 0
-        self._locals.tkesbshear = 0
-        self._locals.tkesbbuoy = 0
-        self._locals.brunt2 = 0
-        self._locals.smixt = 0
-        self._locals.smixt1 = 0
-        self._locals.smixt2 = 0
-        self._locals.smixt3 = 0
-        self._locals.brunt = 0
-        self._locals.tscale1 = 0
-        self._locals.brunt_edge = 0
-        self._locals.isotropy = 0
-        self._locals.bet = 0
-        self._locals.dtqw = 0
-        self._locals.dtqi = 0
-        self._locals.gamaz = 0
-        self._locals.ZL0 = 0
-        self._locals.QL = 0
-        self._locals.QI = 0
-        self._locals.QA = 0
-        self._locals.Z = 0
-        self._locals.PLO = 0
+        self._set_value_k_interface(self._locals.zi, Float(0.0))
+        self._set_value_k_interface(self._locals.adzi, Float(0.0))
+        self._set_value_k_interface(self._locals.RI, Float(0.0))
+        self._set_value_k_interface(self._locals.prnum, Float(0.0))
+        self._set_value_k_interface(self._locals.brunt_edge, Float(0.0))
+        self._set_value_k_interface(self._locals.ZL0, Float(0.0))
+
+        self._set_value_3d(self._locals.zl, Float(0.0))
+        self._set_value_3d(self._locals.tkh, Float(0.0))
+        self._set_value_3d(self._locals.prsl, Float(0.0))
+        self._set_value_3d(self._locals.u, Float(0.0))
+        self._set_value_3d(self._locals.v, Float(0.0))
+        self._set_value_3d(self._locals.omega, Float(0.0))
+        self._set_value_3d(self._locals.tabs, Float(0.0))
+        self._set_value_3d(self._locals.qwv, Float(0.0))
+        self._set_value_3d(self._locals.qcl, Float(0.0))
+        self._set_value_3d(self._locals.qci, Float(0.0))
+        self._set_value_3d(self._locals.cld_sgs, Float(0.0))
+        self._set_value_3d(self._locals.tke, Float(0.0))
+        self._set_value_3d(self._locals.wthv_sec, Float(0.0))
+        self._set_value_3d(self._locals.wthv_mf, Float(0.0))
+        self._set_value_3d(self._locals.qv, Float(0.0))
+        self._set_value_3d(self._locals.thv, Float(0.0))
+        self._set_value_3d(self._locals.qpl, Float(0.0))
+        self._set_value_3d(self._locals.qpi, Float(0.0))
+        self._set_value_3d(self._locals.total_water, Float(0.0))
+        self._set_value_3d(self._locals.prespot, Float(0.0))
+        self._set_value_3d(self._locals.hl, Float(0.0))
+        self._set_value_3d(self._locals.adzl, Float(0.0))
+        self._set_value_3d(self._locals.def2, Float(0.0))
+        self._set_value_3d(self._locals.tkesbdiss, Float(0.0))
+        self._set_value_3d(self._locals.tkesbshear, Float(0.0))
+        self._set_value_3d(self._locals.tkesbbuoy, Float(0.0))
+        self._set_value_3d(self._locals.brunt2, Float(0.0))
+        self._set_value_3d(self._locals.smixt, Float(0.0))
+        self._set_value_3d(self._locals.smixt1, Float(0.0))
+        self._set_value_3d(self._locals.smixt2, Float(0.0))
+        self._set_value_3d(self._locals.smixt3, Float(0.0))
+        self._set_value_3d(self._locals.brunt, Float(0.0))
+        self._set_value_3d(self._locals.tscale1, Float(0.0))
+        self._set_value_3d(self._locals.isotropy, Float(0.0))
+        self._set_value_3d(self._locals.bet, Float(0.0))
+        self._set_value_3d(self._locals.dtqw, Float(0.0))
+        self._set_value_3d(self._locals.dtqi, Float(0.0))
+        self._set_value_3d(self._locals.gamaz, Float(0.0))
+        self._set_value_3d(self._locals.QL, Float(0.0))
+        self._set_value_3d(self._locals.QI, Float(0.0))
+        self._set_value_3d(self._locals.QA, Float(0.0))
+        self._set_value_3d(self._locals.Z, Float(0.0))
+        self._set_value_3d(self._locals.PLO, Float(0.0))
         
         self._setup_preliminary_inputs(
             ZLE=self._state.input.ZLE,
