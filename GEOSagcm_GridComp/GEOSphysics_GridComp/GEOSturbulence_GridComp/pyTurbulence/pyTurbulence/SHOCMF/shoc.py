@@ -525,69 +525,69 @@ def eddy_length3(
         else:
             l_par = zl.at(K=kk)
     
-    with computation(PARALLEL), interval(0,-1):
-        kk = K
-        wrk = thv-0.2 
-        while kk > 0 and wrk < thv.at(K=kk):
-            kk = kk-1
-        if kk == 0 and wrk < thv.at(K=0): 
-            kk = kk-1
-        kk = kk+1
+    # with computation(PARALLEL), interval(0,-1):
+    #     kk = K
+    #     wrk = thv-0.2 
+    #     while kk > 0 and wrk < thv.at(K=kk):
+    #         kk = kk-1
+    #     if kk == 0 and wrk < thv.at(K=0): 
+    #         kk = kk-1
+    #     kk = kk+1
 
-        if abs(thv.at(K=kk+1)-thv.at(K=kk)) > 0.01:
-            l_par = l_par - zl.at(K=kk) + max(0.,(thv.at(K=kk)-wrk)* (zl.at(K=kk+1)-zl.at(K=kk))/(thv.at(K=kk+1)-thv.at(K=kk)))
-        else:
-            l_par = l_par - zl.at(K=kk)
+    #     if abs(thv.at(K=kk+1)-thv.at(K=kk)) > 0.01:
+    #         l_par = l_par - zl.at(K=kk) + max(0.,(thv.at(K=kk)-wrk)* (zl.at(K=kk+1)-zl.at(K=kk))/(thv.at(K=kk+1)-thv.at(K=kk)))
+    #     else:
+    #         l_par = l_par - zl.at(K=kk)
 
-    with computation(PARALLEL), interval(0,-1):
-        l_par = max(min(l_par,1500.),25.)  
+    # with computation(PARALLEL), interval(0,-1):
+    #     l_par = max(min(l_par,1500.),25.)  
 
-    with computation(PARALLEL), interval(0,-1):
-        if LENOPT < 4:
-            smixt1 = constants.vonk*zl*LENFAC1
-            smixt2 = sqrt(l_par*400.*tkes)*LENFAC2
-            smixt3 = max(0.05,tkes)*LENFAC3/(sqrt(brunt2))
+    # with computation(PARALLEL), interval(0,-1):
+    #     if LENOPT < 4:
+    #         smixt1 = constants.vonk*zl*LENFAC1
+    #         smixt2 = sqrt(l_par*400.*tkes)*LENFAC2
+    #         smixt3 = max(0.05,tkes)*LENFAC3/(sqrt(brunt2))
 
-    with computation(PARALLEL), interval(0,-1):
-        if LENOPT < 4:
-            smixt1 = min(constants.max_eddy_length_scale,smixt1)
-            smixt2 = min(constants.max_eddy_length_scale,smixt2)
-            smixt3 = min(constants.max_eddy_length_scale,smixt3)
+    # with computation(PARALLEL), interval(0,-1):
+    #     if LENOPT < 4:
+    #         smixt1 = min(constants.max_eddy_length_scale,smixt1)
+    #         smixt2 = min(constants.max_eddy_length_scale,smixt2)
+    #         smixt3 = min(constants.max_eddy_length_scale,smixt3)
             
-    with computation(PARALLEL), interval(0,-1):
-        if LENOPT == 1:
-            wrk1 = sqrt(3./(1./smixt2**2+1./smixt3**2))
-            if (zl < 300.):
-                smixt = wrk1 + (smixt1-wrk1)*exp(-(zl/100.))
-            else:
-                smixt = wrk1
-        elif (LENOPT == 2):
-            smixt = 3./(1./smixt1+1./smixt2+1./smixt3)
-        elif LENOPT == 3:
-            smixt = sqrt(3./(1./smixt1**2+1./smixt2**2+1./smixt3**2))
+    # with computation(PARALLEL), interval(0,-1):
+    #     if LENOPT == 1:
+    #         wrk1 = sqrt(3./(1./smixt2**2+1./smixt3**2))
+    #         if (zl < 300.):
+    #             smixt = wrk1 + (smixt1-wrk1)*exp(-(zl/100.))
+    #         else:
+    #             smixt = wrk1
+    #     elif (LENOPT == 2):
+    #         smixt = 3./(1./smixt1+1./smixt2+1./smixt3)
+    #     elif LENOPT == 3:
+    #         smixt = sqrt(3./(1./smixt1**2+1./smixt2**2+1./smixt3**2))
 
-    with computation(PARALLEL), interval(0,-1):
-        if LENOPT == 4: 
-            wrk2 = 1.0/(400.*tkes)
-            wrk3 = sqrt(brunt2)/(0.7*tkes)
-            wrk1 = 1.0/(wrk2+wrk3)
-            smixt = 3.3*LENFAC1*(wrk1 + (constants.vonk*zl-wrk1)*exp(-zl/(0.1*dryzpbl)))
-            smixt1 = 3.3*LENFAC1/wrk2
-            smixt2 = 3.3*LENFAC1/wrk3
-            smixt3 = 3.3*LENFAC1*constants.vonk*zl
+    # with computation(PARALLEL), interval(0,-1):
+    #     if LENOPT == 4: 
+    #         wrk2 = 1.0/(400.*tkes)
+    #         wrk3 = sqrt(brunt2)/(0.7*tkes)
+    #         wrk1 = 1.0/(wrk2+wrk3)
+    #         smixt = 3.3*LENFAC1*(wrk1 + (constants.vonk*zl-wrk1)*exp(-zl/(0.1*dryzpbl)))
+    #         smixt1 = 3.3*LENFAC1/wrk2
+    #         smixt2 = 3.3*LENFAC1/wrk3
+    #         smixt3 = 3.3*LENFAC1*constants.vonk*zl
 
-    with computation(PARALLEL), interval(0,-1):
-        smixt = max(constants.min_eddy_length_scale,smixt)
+    # with computation(PARALLEL), interval(0,-1):
+    #     smixt = max(constants.min_eddy_length_scale,smixt)
     
-    with computation(PARALLEL), interval(0,-1):    
-        if zl > dryzpbl:
-            smixt = smixt*(0.025+0.975*exp(-(zl-dryzpbl)/3000.))
+    # with computation(PARALLEL), interval(0,-1):    
+    #     if zl > dryzpbl:
+    #         smixt = smixt*(0.025+0.975*exp(-(zl-dryzpbl)/3000.))
       
-    with computation(PARALLEL), interval(-1,None):  
-        smixt = smixt[0,0,-1]
-        smixt1 = smixt1[0,0,-1]
-        smixt2 = smixt2[0,0,-1]
-        smixt3 = smixt3[0,0,-1]
+    # with computation(PARALLEL), interval(-1,None):  
+    #     smixt = smixt[0,0,-1]
+    #     smixt1 = smixt1[0,0,-1]
+    #     smixt2 = smixt2[0,0,-1]
+    #     smixt3 = smixt3[0,0,-1]
 
 
 def solve_tke(
@@ -923,42 +923,42 @@ class RUN_SHOC(NDSLRuntime):
             externals={"LENOPT":config.LENOPT, "LENFAC1":config.LENFAC1, "LENFAC2":config.LENFAC2,"LENFAC3":config.LENFAC3}
         )
 
-        self._solve_tke = self._stencil_factory.from_dims_halo(
-            func=solve_tke,
-            compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"BUOYOPT":config.BUOYOPT, "dtn":config.dtn,"CeFAC":config.CeFAC, "CesFAC":config.CesFAC, "Ck":config.Ck}
-        )
+        # self._solve_tke = self._stencil_factory.from_dims_halo(
+        #     func=solve_tke,
+        #     compute_dims=[I_DIM, J_DIM, K_DIM],
+        #     externals={"BUOYOPT":config.BUOYOPT, "dtn":config.dtn,"CeFAC":config.CeFAC, "CesFAC":config.CesFAC, "Ck":config.Ck}
+        # )
 
-        self._environmental_tke = self._stencil_factory.from_dims_halo(
-            func=environmental_tke,
-            compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"shoc_lambda":config.shoc_lambda, "Ck": config.Ck}
-        )
+        # self._environmental_tke = self._stencil_factory.from_dims_halo(
+        #     func=environmental_tke,
+        #     compute_dims=[I_DIM, J_DIM, K_DIM],
+        #     externals={"shoc_lambda":config.shoc_lambda, "Ck": config.Ck}
+        # )
 
-        self._flip_and_export = self._stencil_factory.from_dims_halo(
-            func=flip_and_export,
-            compute_dims=[I_DIM, J_DIM, K_DIM],
-        )
+        # self._flip_and_export = self._stencil_factory.from_dims_halo(
+        #     func=flip_and_export,
+        #     compute_dims=[I_DIM, J_DIM, K_DIM],
+        # )
 
-        self._flip_output = self._stencil_factory.from_dims_halo(
-            func=flip_output,
-            compute_dims=[I_DIM, J_DIM, K_DIM],
-        )
+        # self._flip_output = self._stencil_factory.from_dims_halo(
+        #     func=flip_output,
+        #     compute_dims=[I_DIM, J_DIM, K_DIM],
+        # )
 
-        self._flip_output_kinterface = self._stencil_factory.from_dims_halo(
-            func=flip_output_kinterface,
-            compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
-        )
+        # self._flip_output_kinterface = self._stencil_factory.from_dims_halo(
+        #     func=flip_output_kinterface,
+        #     compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
+        # )
 
-        self._update_diffusivity = self._stencil_factory.from_dims_halo(
-            func=update_diffusivity,
-            compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
-        )
+        # self._update_diffusivity = self._stencil_factory.from_dims_halo(
+        #     func=update_diffusivity,
+        #     compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
+        # )
 
-        self._update_tkedissx = self._stencil_factory.from_dims_halo(
-            func=update_tkedissx,
-            compute_dims=[I_DIM, J_DIM, K_DIM],
-        )
+        # self._update_tkedissx = self._stencil_factory.from_dims_halo(
+        #     func=update_tkedissx,
+        #     compute_dims=[I_DIM, J_DIM, K_DIM],
+        # )
 
         self._set_value_k_interface = self._stencil_factory.from_dims_halo(
             func=set_value,
@@ -1234,113 +1234,113 @@ class RUN_SHOC(NDSLRuntime):
             smixt3=self._locals.smixt3,
         )
 
-        self._solve_tke(
-            adzl=self._locals.adzl,
-            tkh=self._locals.tkh,
-            wthv_sec=self._locals.wthv_sec,
-            wthv_mf=self._locals.wthv_mf,
-            thv=self._locals.thv,
-            brunt=self._locals.brunt,
-            tke=self._locals.tke,
-            prnum=self._locals.prnum,
-            smixt=self._locals.smixt,
-            def2=self._locals.def2,
-            zl=self._locals.zl,
-            tke_mf=self._state.input.MFTKE,
-            tkesbbuoy=self._locals.tkesbbuoy,
-            tkesbshear=self._locals.tkesbshear,
-            tkesbdiss=self._locals.tkesbdiss,
-            tscale1=self._locals.tscale1,
-        )
+        # self._solve_tke(
+        #     adzl=self._locals.adzl,
+        #     tkh=self._locals.tkh,
+        #     wthv_sec=self._locals.wthv_sec,
+        #     wthv_mf=self._locals.wthv_mf,
+        #     thv=self._locals.thv,
+        #     brunt=self._locals.brunt,
+        #     tke=self._locals.tke,
+        #     prnum=self._locals.prnum,
+        #     smixt=self._locals.smixt,
+        #     def2=self._locals.def2,
+        #     zl=self._locals.zl,
+        #     tke_mf=self._state.input.MFTKE,
+        #     tkesbbuoy=self._locals.tkesbbuoy,
+        #     tkesbshear=self._locals.tkesbshear,
+        #     tkesbdiss=self._locals.tkesbdiss,
+        #     tscale1=self._locals.tscale1,
+        # )
 
-        self._environmental_tke(  
-            tscale1=self._locals.tscale1,
-            zl=self._locals.zl,
-            tke=self._locals.tke,
-            dryzpbl=self._state.input.DRYCBLH,
-            brunt_edge=self._locals.brunt_edge,
-            prnum=self._locals.prnum,
-            tkh=self._locals.tkh,
-            isotropy=self._locals.isotropy,
-        )
+        # self._environmental_tke(  
+        #     tscale1=self._locals.tscale1,
+        #     zl=self._locals.zl,
+        #     tke=self._locals.tke,
+        #     dryzpbl=self._state.input.DRYCBLH,
+        #     brunt_edge=self._locals.brunt_edge,
+        #     prnum=self._locals.prnum,
+        #     tkh=self._locals.tkh,
+        #     isotropy=self._locals.isotropy,
+        # )
         
-        self._flip_and_export(
-            tkh_inv=self._state.input_output.TKH,
-            tkm_inv=self._state.output.KM,
-            isotropy_inv=self._state.output.ISOTROPY,
-            tke_inv=self._state.input_output.TKESHOC,
-            tkesbdiss=self._locals.tkesbdiss,
-            tkh=self._locals.tkh,
-            prnum=self._locals.prnum,
-            isotropy=self._locals.isotropy,
-            tke=self._locals.tke,
-            tkesbdiss_inv=self._state.output.TKEDISS,
-        )
+        # self._flip_and_export(
+        #     tkh_inv=self._state.input_output.TKH,
+        #     tkm_inv=self._state.output.KM,
+        #     isotropy_inv=self._state.output.ISOTROPY,
+        #     tke_inv=self._state.input_output.TKESHOC,
+        #     tkesbdiss=self._locals.tkesbdiss,
+        #     tkh=self._locals.tkh,
+        #     prnum=self._locals.prnum,
+        #     isotropy=self._locals.isotropy,
+        #     tke=self._locals.tke,
+        #     tkesbdiss_inv=self._state.output.TKEDISS,
+        # )
 
-        if self._state.output.TKEBUOY is not None:
-            self._flip_output(
-                input=self._locals.tkesbbuoy,
-                output=self._state.output.TKEBUOY,
-            )
+        # if self._state.output.TKEBUOY is not None:
+        #     self._flip_output(
+        #         input=self._locals.tkesbbuoy,
+        #         output=self._state.output.TKEBUOY,
+        #     )
         
-        if self._state.output.TKESHEAR is not None:
-            self._flip_output(
-                input=self._locals.tkesbshear,
-                output=self._state.output.TKESHEAR
-            )
+        # if self._state.output.TKESHEAR is not None:
+        #     self._flip_output(
+        #         input=self._locals.tkesbshear,
+        #         output=self._state.output.TKESHEAR
+        #     )
 
-        if self._state.output.LSHOC is not None:
-            self._flip_output(
-                input=self._locals.smixt,
-                output=self._state.output.LSHOC,
-            )
+        # if self._state.output.LSHOC is not None:
+        #     self._flip_output(
+        #         input=self._locals.smixt,
+        #         output=self._state.output.LSHOC,
+        #     )
         
-        if self._state.output.LSHOC1 is not None:
-            self._flip_output(
-                input=self._locals.smixt1,
-                output=self._state.output.LSHOC1,
-            )
+        # if self._state.output.LSHOC1 is not None:
+        #     self._flip_output(
+        #         input=self._locals.smixt1,
+        #         output=self._state.output.LSHOC1,
+        #     )
         
-        if self._state.output.LSHOC2 is not None:
-            self._flip_output(
-                input=self._locals.smixt2,
-                output=self._state.output.LSHOC2,
-            )
+        # if self._state.output.LSHOC2 is not None:
+        #     self._flip_output(
+        #         input=self._locals.smixt2,
+        #         output=self._state.output.LSHOC2,
+        #     )
 
-        if self._state.output.LSHOC3 is not None:
-            self._flip_output(
-                input=self._locals.smixt3,
-                output=self._state.output.LSHOC3,
-            )
+        # if self._state.output.LSHOC3 is not None:
+        #     self._flip_output(
+        #         input=self._locals.smixt3,
+        #         output=self._state.output.LSHOC3,
+        #     )
 
-        if self._state.output.BRUNTSHOC is not None:
-            self._flip_output(
-                input=self._locals.brunt,
-                output=self._state.output.BRUNTSHOC
-            )
+        # if self._state.output.BRUNTSHOC is not None:
+        #     self._flip_output(
+        #         input=self._locals.brunt,
+        #         output=self._state.output.BRUNTSHOC
+        #     )
         
-        if self._state.output.SHOCPRNUM is not None:
-            self._flip_output_kinterface(
-                input=self._locals.prnum,
-                output=self._state.output.SHOCPRNUM,
-            )
+        # if self._state.output.SHOCPRNUM is not None:
+        #     self._flip_output_kinterface(
+        #         input=self._locals.prnum,
+        #         output=self._state.output.SHOCPRNUM,
+        #     )
 
-        if self._state.output.RI is not None:
-            self._flip_output_kinterface(
-                input=self._locals.RI,
-                output=self._state.output.RI,
-            )
+        # if self._state.output.RI is not None:
+        #     self._flip_output_kinterface(
+        #         input=self._locals.RI,
+        #         output=self._state.output.RI,
+        #     )
 
-        self._update_diffusivity(
-            tkh_inv=self._state.input_output.TKH,
-            KH=self._state.output.KH,
-        )
+        # self._update_diffusivity(
+        #     tkh_inv=self._state.input_output.TKH,
+        #     KH=self._state.output.KH,
+        # )
 
-        if self._state.output.TKEDISSx is not None:
-            self._update_tkedissx(
-                TKEDISSx=self._state.output.TKEDISSx,
-                TKEDISS=self._state.output.TKEDISS,
-            )
+        # if self._state.output.TKEDISSx is not None:
+        #     self._update_tkedissx(
+        #         TKEDISSx=self._state.output.TKEDISSx,
+        #         TKEDISS=self._state.output.TKEDISS,
+        #     )
 
 
 
