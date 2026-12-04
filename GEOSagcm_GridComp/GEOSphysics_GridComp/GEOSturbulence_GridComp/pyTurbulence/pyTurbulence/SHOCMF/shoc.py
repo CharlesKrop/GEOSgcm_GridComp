@@ -923,42 +923,42 @@ class RUN_SHOC(NDSLRuntime):
             externals={"LENOPT":config.LENOPT, "LENFAC1":config.LENFAC1, "LENFAC2":config.LENFAC2,"LENFAC3":config.LENFAC3}
         )
 
-        # self._solve_tke = self._stencil_factory.from_dims_halo(
-        #     func=solve_tke,
-        #     compute_dims=[I_DIM, J_DIM, K_DIM],
-        #     externals={"BUOYOPT":config.BUOYOPT, "dtn":config.dtn,"CeFAC":config.CeFAC, "CesFAC":config.CesFAC, "Ck":config.Ck}
-        # )
+        self._solve_tke = self._stencil_factory.from_dims_halo(
+            func=solve_tke,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={"BUOYOPT":config.BUOYOPT, "dtn":config.dtn,"CeFAC":config.CeFAC, "CesFAC":config.CesFAC, "Ck":config.Ck}
+        )
 
-        # self._environmental_tke = self._stencil_factory.from_dims_halo(
-        #     func=environmental_tke,
-        #     compute_dims=[I_DIM, J_DIM, K_DIM],
-        #     externals={"shoc_lambda":config.shoc_lambda, "Ck": config.Ck}
-        # )
+        self._environmental_tke = self._stencil_factory.from_dims_halo(
+            func=environmental_tke,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={"shoc_lambda":config.shoc_lambda, "Ck": config.Ck}
+        )
 
-        # self._flip_and_export = self._stencil_factory.from_dims_halo(
-        #     func=flip_and_export,
-        #     compute_dims=[I_DIM, J_DIM, K_DIM],
-        # )
+        self._flip_and_export = self._stencil_factory.from_dims_halo(
+            func=flip_and_export,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+        )
 
-        # self._flip_output = self._stencil_factory.from_dims_halo(
-        #     func=flip_output,
-        #     compute_dims=[I_DIM, J_DIM, K_DIM],
-        # )
+        self._flip_output = self._stencil_factory.from_dims_halo(
+            func=flip_output,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+        )
 
-        # self._flip_output_kinterface = self._stencil_factory.from_dims_halo(
-        #     func=flip_output_kinterface,
-        #     compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
-        # )
+        self._flip_output_kinterface = self._stencil_factory.from_dims_halo(
+            func=flip_output_kinterface,
+            compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
+        )
 
-        # self._update_diffusivity = self._stencil_factory.from_dims_halo(
-        #     func=update_diffusivity,
-        #     compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
-        # )
+        self._update_diffusivity = self._stencil_factory.from_dims_halo(
+            func=update_diffusivity,
+            compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
+        )
 
-        # self._update_tkedissx = self._stencil_factory.from_dims_halo(
-        #     func=update_tkedissx,
-        #     compute_dims=[I_DIM, J_DIM, K_DIM],
-        # )
+        self._update_tkedissx = self._stencil_factory.from_dims_halo(
+            func=update_tkedissx,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+        )
 
         self._set_value_k_interface = self._stencil_factory.from_dims_halo(
             func=set_value,
