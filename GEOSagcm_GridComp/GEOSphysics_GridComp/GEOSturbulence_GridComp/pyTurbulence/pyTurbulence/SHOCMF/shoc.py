@@ -554,17 +554,17 @@ def eddy_length3(
             smixt2 = min(constants.max_eddy_length_scale,smixt2)
             smixt3 = min(constants.max_eddy_length_scale,smixt3)
             
-    # with computation(PARALLEL), interval(0,-1):
-    #     if LENOPT == 1:
-    #         wrk1 = sqrt(3./(1./smixt2**2+1./smixt3**2))
-    #         if (zl < 300.):
-    #             smixt = wrk1 + (smixt1-wrk1)*exp(-(zl/100.))
-    #         else:
-    #             smixt = wrk1
-    #     elif (LENOPT == 2):
-    #         smixt = 3./(1./smixt1+1./smixt2+1./smixt3)
-    #     elif LENOPT == 3:
-    #         smixt = sqrt(3./(1./smixt1**2+1./smixt2**2+1./smixt3**2))
+    with computation(PARALLEL), interval(0,-1):
+        if LENOPT == 1:
+            wrk1 = sqrt(3./(1./smixt2**2+1./smixt3**2))
+            if (zl < 300.):
+                smixt = wrk1 + (smixt1-wrk1)*exp(-(zl/100.))
+            else:
+                smixt = wrk1
+        elif (LENOPT == 2):
+            smixt = 3./(1./smixt1+1./smixt2+1./smixt3)
+        elif LENOPT == 3:
+            smixt = sqrt(3./(1./smixt1**2+1./smixt2**2+1./smixt3**2))
 
     # with computation(PARALLEL), interval(0,-1):
     #     if LENOPT == 4: 
