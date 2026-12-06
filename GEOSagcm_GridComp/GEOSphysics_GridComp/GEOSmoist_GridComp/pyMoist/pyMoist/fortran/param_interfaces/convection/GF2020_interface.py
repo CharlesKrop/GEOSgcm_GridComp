@@ -9,8 +9,8 @@ from ndsl.dsl.typing import Float, Int
 from ndsl.quantity.data_dimensions_field import DataDimensionsField
 from ndsl.utils import safe_assign_array
 
-from pyMoist.convection.GF_2020 import GF2020, GF2020Config, GF2020CumulusParameterizationConfig, GF2020State
-from pyMoist.convection.GF_2020.cumulus_parameterization.constants import NUMBER_OF_PLUMES
+from pyMoist.convection.GF_2020_old import GF2020, GF2020Config, GF2020CumulusParameterizationConfig, GF2020State
+from pyMoist.convection.GF_2020_old.cumulus_parameterization.constants import NUMBER_OF_PLUMES
 from pyMoist.convection_tracers import (
     CONVECTION_TRACER_DIM,
     SIZE_FOUR_DIM,
