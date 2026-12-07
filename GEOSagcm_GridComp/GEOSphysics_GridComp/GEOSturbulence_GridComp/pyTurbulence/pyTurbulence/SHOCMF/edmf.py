@@ -17,6 +17,9 @@ from pyMoist.saturation_tables.tables.constants import IceExactConstants, Liquid
 from pyMoist.saturation_tables import GlobalTable_saturation_tables
 from pyMoist.saturation_tables.saturation_specific_humidity_functions import saturation_specific_humidity
 
+
+# NOTE: Add stencil for computing calc_avg_diag
+
 def setup_inputs(
     pblh2: FloatFieldIJ,
     thv3: FloatField,
@@ -706,9 +709,142 @@ def write_updraft_properties(
             idx = idx + 1
    
 
+def compute_vars_for_solver(
+    s_aw: FloatField,
+    s_aws: FloatField,
+    s_awqv: FloatField,
+    s_awql: FloatField,
+    s_awqi: FloatField,
+    s_awu: FloatField,
+    s_awv: FloatField,
+    s_buoyf: FloatField,
+    s_aqt2: FloatField,
+    s_awqt: FloatField,
+    s_aw2: FloatField,
+    s_aw3: FloatField,
+    s_aqt3: FloatField,
+    s_ahl3: FloatField,
+    s_ahl2: FloatField,
+    s_awhl: FloatField,
+    s_ahlqt: FloatField,
+    nup2: IntFieldIJ,
+    UPA: FloatField_UpdraftProperties,
+    UPQT: FloatField_UpdraftProperties,
+    QTI: FloatField,
+    QTE: FloatField,
+    UPW: FloatField_UpdraftProperties,
+    exfh: FloatField,
+    UPTHL: FloatField_UpdraftProperties,
+    THLI: FloatField,
+    zw: FloatField,
+    phis: FloatFieldIJ,
+    QLI: FloatField,
+    QII: FloatField,
+    UPQL: FloatField_UpdraftProperties,
+    UPQI: FloatField_UpdraftProperties,
+    UPU: FloatField_UpdraftProperties,
+    UPV: FloatField_UpdraftProperties,
+    UI: FloatField,
+    VI: FloatField,
+    QVI: FloatField,
+    mftke: FloatField,
+    UPTHV: FloatField_UpdraftProperties,
+    THV: FloatField,
+    exf: FloatField,
+):
+    from __externals__ import IMPLICIT, k_end, k_start
+
+    with computation(PARALLEL), interval(...):
+        s_aw   = 0.
+        s_aws  = 0.
+        s_awqv = 0.
+        s_awql = 0.
+        s_awqi = 0.
+        s_awu  = 0.
+        s_awv  = 0.
+
+        s_buoyf = 0.
+        s_aqt2  = 0.
+        s_awqt  = 0.
+        s_aw2   = 0.
+        s_aw3   = 0.
+        s_aqt3  = 0.
+        s_ahl3  = 0.
+        s_ahl2  = 0.
+        s_awhl  = 0.
+        s_ahlqt = 0.
+
+    with computation(PARALLEL), interval(...):
+        sum1 = 0.0
+        sum2 = 0.0
+
+    with computation(FORWARD), interval(...):
+        idx = 0
+        while idx < nup2:
+            sum1 = sum1 + (UPA[0,0,0][idx]*UPQT[0,0,0][idx])
+            sum2 = sum2 + UPA[0,0,0][idx]
+            idx = idx + 1
     
+    with computation(FORWARD), interval(...):
+        QTE[0,0,0] = (QTI - sum1)/(1.0-sum2)
 
+    with computation(FORWARD), interval(-1,None):
+        QTE[0,0,1] = (QTI[0,0,1] - sum1)/(1.0-sum2)
 
+    with computation(PARALLEL), interval(...):
+        s_aqt3 = (1.0 - sum2)*(QTE-QTI)**3 
+
+    with computation(FORWARD), interval(-1,None):
+        s_aqt3[0,0,1] = (1.0 - sum2)*(QTE[0,0,1]-QTI[0,0,1])**3 
+
+    with computation(FORWARD), interval(...):
+        idx = 0
+        while idx < nup2:
+            s_aw=s_aw+UPA[0,0,0][idx]*UPW[0,0,0][idx]
+            s_aw2=s_aw2+UPA[0,0,0][idx]*UPW[0,0,0][idx]*UPW[0,0,0][idx]
+            s_aw3=s_aw3+UPA[0,0,0][idx]*UPW[0,0,0][idx]*UPW[0,0,0][idx]*UPW[0,0,0][idx]
+            s_aqt2=s_aqt2+UPA[0,0,0][idx]*(UPQT[0,0,0][idx]-QTI)*(UPQT[0,0,0][idx]-QTI)
+            s_aqt3=s_aqt3+UPA[0,0,0][idx]*(UPQT[0,0,0][idx]-QTI)**3
+            s_ahlqt=s_ahlqt+exfh*UPA[0,0,0][idx]*(UPQT[0,0,0][idx]-QTI)*(UPTHL[0,0,0][idx]-THLI)
+
+            if IMPLICIT == 1:
+                tmp = constants.MAPL_CP*exfh*UPTHL[0,0,0][idx] + constants.MAPL_GRAV*zw + phis + constants.MAPL_ALHL*UPQL[0,0,0][idx] + UPQI[0,0,0][idx]*constants.MAPL_ALHS
+            else:
+                tmp = constants.MAPL_CP*exfh*( UPTHL[0,0,0][idx] - THLI ) + constants.MAPL_ALHL*( UPQL[0,0,0][idx] - QLI ) + constants.MAPL_ALHS*( UPQI[0,0,0][idx] - QII )
+            
+            ltm=exfh*(UPTHL[0,0,0][idx]-THLI)
+            s_aws  = s_aws+UPA[0,0,0][idx]*UPW[0,0,0][idx]*tmp
+            s_ahl2 = s_ahl2+UPA[0,0,0][idx]*ltm*ltm
+            s_ahl3 = s_ahl3+UPA[0,0,0][idx]*ltm*ltm*ltm
+            s_awhl = s_awhl+UPA[0,0,0][idx]*UPW[0,0,0][idx]*ltm
+
+            if IMPLICIT == 1:
+                s_awu  = s_awu  + UPA[0,0,0][idx]*UPW[0,0,0][idx]*UPU[0,0,0][idx]
+                s_awv  = s_awv  + UPA[0,0,0][idx]*UPW[0,0,0][idx]*UPV[0,0,0][idx]
+                s_awqv = s_awqv + UPA[0,0,0][idx]*UPW[0,0,0][idx]*(UPQT[0,0,0][idx] - UPQI[0,0,0][idx] - UPQL[0,0,0][idx])
+                s_awql = s_awql + UPA[0,0,0][idx]*UPW[0,0,0][idx]*UPQL[0,0,0][idx]
+                s_awqi = s_awqi + UPA[0,0,0][idx]*UPW[0,0,0][idx]*UPQI[0,0,0][idx]
+            else:
+                s_awu  = s_awu + UPA[0,0,0][idx]*UPW[0,0,0][idx]*(UPU[0,0,0][idx] - UI)
+                s_awv  = s_awv + UPA[0,0,0][idx]*UPW[0,0,0][idx]*(UPV[0,0,0][idx] - VI)
+                s_awqv = s_awqv + UPA[0,0,0][idx]*UPW[0,0,0][idx]*(UPQT[0,0,0][idx] - UPQI[0,0,0][idx] - UPQL[0,0,0][idx] - QVI)
+                s_awql = s_awql + UPA[0,0,0][idx]*UPW[0,0,0][idx]*(UPQL[0,0,0][idx] - QLI)
+                s_awqi = s_awqi + UPA[0,0,0][idx]*UPW[0,0,0][idx]*(UPQI[0,0,0][idx] - QII)
+
+            s_awqt  = s_awqt  + UPA[0,0,0][idx]*UPW[0,0,0][idx]*(UPQT[0,0,0][idx] - QTI)
+            kidx = k_end+k_start-K
+            mftke[0,0,1] = mftke[0,0,1] + UPA.at(K=kidx, ddim=[idx])*0.5*UPW.at(K=kidx, ddim=[idx])*UPW.at(K=kidx, ddim=[idx])
+           
+            idx = idx + 1
+
+    with computation(FORWARD), interval(...):
+        idx = 0
+        while idx < nup2:
+            mfthvt: FloatFieldIJ=0.5*(UPA[0,0,0][idx]*UPW[0,0,0][idx]*UPTHV[0,0,0][idx]+UPA[0,0,1][idx]*UPW[0,0,1][idx]*UPTHV[0,0,1][idx])
+            mft: FloatFieldIJ=0.5*(UPA[0,0,0][idx]*UPW[0,0,0][idx]+UPA[0,0,1][idx]*UPW[0,0,1][idx])
+
+            s_buoyf=s_buoyf+(mfthvt-mft*THV)*exf
+            idx = idx + 1
 
 class RUN_EDMF(NDSLRuntime):
     def __init__(
@@ -810,6 +946,12 @@ class RUN_EDMF(NDSLRuntime):
             compute_dims=[I_DIM, J_DIM, K_DIM],
         )
 
+        self._compute_vars_for_solver = self.stencil_factory.from_dims_halo(
+            func=compute_vars_for_solver,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={"IMPLICIT":config.IMPLICIT},
+        )
+
 
 
 
@@ -829,6 +971,10 @@ class RUN_EDMF(NDSLRuntime):
 
     
         # Reset locals
+        # This should go in stencils
+
+        # NOTE: Add stencil to compute calculate `calc_avg_diag`
+        # This is only computed if diagnostic outputs are asked for, otherwise this is not needed.
 
         # self._setup_inputs(
         #     pblh2=,
@@ -1031,4 +1177,9 @@ class RUN_EDMF(NDSLRuntime):
         #     UPQI=,
         #     UPA=,
         # )
+
+        # NOTE Add stencil for if calc_avg_diag
+        # This section only computes if diagnostic fields are requested. If not, the stencil is skipped.
+
+
 
