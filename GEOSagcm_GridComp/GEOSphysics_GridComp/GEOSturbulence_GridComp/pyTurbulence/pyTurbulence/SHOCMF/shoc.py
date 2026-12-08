@@ -550,9 +550,9 @@ def eddy_length3(
 
     with computation(PARALLEL), interval(0,-1):
         if LENOPT < 4:
-            smixt1 = max(min(constants.max_eddy_length_scale,smixt1),0)
-            smixt2 = max(min(constants.max_eddy_length_scale,smixt2),0)
-            smixt3 = max(min(constants.max_eddy_length_scale,smixt3),0)
+            smixt1 = min(constants.max_eddy_length_scale,smixt1)
+            smixt2 = min(constants.max_eddy_length_scale,smixt2)
+            smixt3 = min(constants.max_eddy_length_scale,smixt3)
             
     with computation(PARALLEL), interval(0,-1):
         if LENOPT == 1:
