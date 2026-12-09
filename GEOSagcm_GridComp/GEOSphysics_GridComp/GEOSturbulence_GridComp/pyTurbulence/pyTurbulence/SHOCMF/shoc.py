@@ -727,9 +727,9 @@ def environmental_tke(
         if brunt_edge <= 1e-5:
             isotropy = max(30.,min(constants.max_eddy_dissipation_time_scale,wrk))
         else:
-            isotropy = max(30.,min(constants.max_eddy_dissipation_time_scale,wrk/(1.0+shoc_lambda*lambda_zfac*brunt_edge*wrk*wrk)))
+            isotropy = max(30.,min(constants.max_eddy_dissipation_time_scale,wrk/max((1.0+shoc_lambda*lambda_zfac*brunt_edge*wrk*wrk),1.0E-10)))
 
-        wrk1 = Ck / prnum
+        wrk1 = Ck / max(prnum,1.0E-10)
         tkh_tmp = wrk1*isotropy*0.5*(tke+tke[0,0,-1]) 
         tkh = min(tkh_tmp,constants.tkhmax)
     
