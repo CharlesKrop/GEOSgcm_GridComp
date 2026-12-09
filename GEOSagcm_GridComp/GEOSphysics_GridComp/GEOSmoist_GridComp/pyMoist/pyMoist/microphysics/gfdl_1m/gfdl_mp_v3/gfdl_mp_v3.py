@@ -19,10 +19,12 @@ from pyMoist.microphysics.gfdl_1m.state import GFDL1MState
 
 
 class GFDLMPV3(NDSLRuntime):
-    """GFDL Cloud Microphysics Package (GFDL MP) Version 3
-    The algorithms are originally derived from Lin et al. (1983).
-    Most of the key elements have been simplified / improved.
-    This code at this stage bears little to no similarity to the original Lin MP in ZETAC.
+    """NDSL runtime wrapper for GFDL cloud microphysics version 3 (MP3).
+
+    Initializes the MP3 namelist, cloud-microphysics configuration, and
+    saturation tables, then delegates each call to the MP3 driver using the
+    GFDL 1M state and workspace.
+
     Developers: Linjiong Zhou and the GFDL FV3 Team
     References:
     Version 0: Chen and Lin (2011 doi: 10.1029/2011GL047629, 2013 doi: 10.1175/JCLI-D-12-00061.1)
@@ -1063,11 +1065,6 @@ class GFDLMPV3(NDSLRuntime):
         check_param("GFDLMPV3NamelistConfig.DO_HAIL", namelist.DO_HAIL, False)
         check_param_in("GFDLMPV3NamelistConfig.IFFLAG", namelist.IFFLAG, [1, 2, 3, 4])
         check_param_in("GFDLMPV3NamelistConfig.SEDFLAG", namelist.SEDFLAG, [1, 2, 3, 4], implemented=[1])
-
-        # Threshold checks
-        # if config_dependent_constants.DTS >= 300.0:
-        #     # checking against a "expected" string will always fail, but this ensures the system prints the correct value in the error
-        #     failures.append({"parameter": "DTS", "actual": config_dependent_constants.DTS, "expected": "< 300.0"})
 
         if failures:
             formatted_failures = "\n".join(f"  - Parameter: {f['parameter']}, Actual: {f['actual']}, Expected: {f['expected']}" for f in failures)

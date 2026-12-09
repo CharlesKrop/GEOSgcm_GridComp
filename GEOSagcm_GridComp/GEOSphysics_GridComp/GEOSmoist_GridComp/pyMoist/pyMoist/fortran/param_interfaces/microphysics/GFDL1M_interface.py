@@ -23,6 +23,7 @@ class GFDL1MInterface(UserCode):
         ndsl_stack = get_NDSL_physics(mapl_state)
         lid = maplpy.get_resource("GFDL_MP_KLID:", mapl_state, default=Float(-999.0))
 
+        # some parameters (e.g. USE_BERGERON) have default values in pyMoist.shared.constants, but a static value is used here instead
         config = GFDL1MConfig(
             ANV_ICEFALL=maplpy.get_resource("ANV_ICEFALL:", mapl_state, default=Float(1.0)),
             CCI_EVAP_EFF=maplpy.get_resource("CCI_EVAP_EFF:", mapl_state, default=Float(4.0e-3)),
@@ -267,17 +268,6 @@ class GFDL1MInterface(UserCode):
         self._managed_state.register("fill_negative_tendency_cloud_micro.rain", "DQRDT_FILL_CLDMICRO", export_repository)
         self._managed_state.register("fill_negative_tendency_cloud_micro.snow", "DQSDT_FILL_CLDMICRO", export_repository)
         self._managed_state.register("fill_negative_tendency_cloud_micro.vapor", "DQVDT_FILL_CLDMICRO", export_repository)
-
-        # system to alert that radar diag is requested, but not yet implemented. remove when implemented
-        # do_radar_diagnostic = (
-        #     export_repository.associated("DBZ")
-        #     or export_repository.associated("DBZ_MAX")
-        #     or export_repository.associated("DBZ_1KM")
-        #     or export_repository.associated("DBZ_TOP")
-        #     or export_repository.associated("DBZ_M10C")
-        # )
-
-        # self._get_code().post_init(do_radar_diagnostic)
 
     def run(
         self,

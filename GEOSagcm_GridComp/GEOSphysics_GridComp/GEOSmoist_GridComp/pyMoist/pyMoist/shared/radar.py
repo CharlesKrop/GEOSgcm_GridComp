@@ -42,21 +42,21 @@ def compute_radar_reflectivity(
     vertical_velocity: FloatField,
     reflectivity_simulated: FloatField,
 ):
-    """Compute GEOS 10-cm equivalent reflectivity in dBZ at each level.
+    """Compute simulated radar reflectivity from thermodynamic and hydrometeor fields.
 
     Important note: the source Fortran includes a path for DBZ_VAR_INTERCP = 0, however, this path
     has an bug in the fortran where it declares RN0_R (rn0_rain) and RN0_S (rn0_snow) but never assigns them.
     Attempting execution with DBZ_VAR_INTERCP = 0 crashes the Fortran. This path has not been implemented in NDSL.
 
     Args:
-        t: temperature in Kelvin
-        p_mb: pressure in millibars
-        vapor: water vapor mixing ratio
-        rain: rain mixing ratio
-        snow: snow mixing ratio
-        graupel: graupel mixing ratio
-        vertical_velocity: vertical velocity
-        reflectivity_simulated: simulated reflectivity in dBZ
+        t (FloatField): Air temperature in kelvin.
+        p_mb (FloatField): Pressure in millibars.
+        vapor (FloatField): Water-vapor mixing ratio.
+        rain (FloatField): Rain mixing ratio.
+        snow (FloatField): Snow mixing ratio.
+        graupel (FloatField): Graupel mixing ratio.
+        vertical_velocity (FloatField): Vertical velocity used to partition graupel and hail.
+        reflectivity_simulated (FloatField): Output simulated reflectivity.
     """
 
     # Fixed 64 bit constants are imported as externals
@@ -170,22 +170,22 @@ def compute_radar_reflectivity(
 
 
 def compute_rain_number_concentration(rain: FloatField, rain_number_concentration: FloatField):
-    """Compute rain number concentration.
+    """Diagnose rain-particle number concentration from rain mixing ratio.
 
     Args:
-        rain: rain water mixing ratio
-        rain_number_concentration: rain number concentration
+        rain (FloatField): Rain mixing ratio.
+        rain_number_concentration (FloatField): Output rain-particle number concentration.
     """
     with computation(PARALLEL), interval(...):
         rain_number_concentration = 1.0e8 * rain**0.8
 
 
 def compute_maximum_composite_reflectivity(reflectivity: FloatField, reflectivity_max: FloatFieldIJ):
-    """Reduce 3-D reflectivity to a column maximum.
+    """Find the maximum reflectivity in each column.
 
     Args:
-        reflectivity: 3D reflectivity
-        maximum: 2D maximum reflectivity
+        reflectivity (FloatField): Reflectivity at each vertical level.
+        reflectivity_max (FloatFieldIJ): Output maximum reflectivity.
     """
     with computation(FORWARD), interval(0, 1):
         reflectivity_max = -9999.0
@@ -195,41 +195,44 @@ def compute_maximum_composite_reflectivity(reflectivity: FloatField, reflectivit
 
 
 def compute_echo_top(reflectivity: FloatField, edge_height_above_surface: FloatField, height_echo_top: FloatFieldIJ):
-    """Return the height of the first level meeting the 18.5-dBZ threshold.
+    """Find the height where reflectivity reaches the echo-top threshold.
+
     Args:
-        reflectivity: 3D reflectivity
-        edge_height_above_surface: height of the grid cell edge
-        echo_top_height: 2D echo top height
+        reflectivity (FloatField): Reflectivity at each vertical level.
+        edge_height_above_surface (FloatField): Heights at the boundaries between levels.
+        height_echo_top (FloatFieldIJ): Output echo-top height.
     """
     with computation(BACKWARD), interval(-1, None):
         height_echo_top = MAPL_UNDEF
 
     with computation(BACKWARD), interval(...):
-        if height_echo_top == MAPL_UNDEF and reflectivity >= 18.5:
+        if height_echo_top == MAPL_UNDEF and reflectivity >= 18.5 and edge_height_above_surface < 25000:
             height_echo_top = edge_height_above_surface
 
 
-def compute_minus_10c_reflectivity(t: FloatField, reflectivity: FloatField, reflectivity_minus_10_c: FloatFieldIJ):
+def compute_minus_10c_reflectivity(t: FloatField, reflectivity: FloatField, edge_height_above_surface: FloatField, reflectivity_minus_10_c: FloatFieldIJ):
     """Return reflectivity at the first level at or colder than -10C.
 
     Args:
         t: temperature field
         reflectivity: 3D reflectivity field
-        minus_10c_reflectivity: 2D reflectivity at -10C
+        edge_height_above_surface: Heights at the boundaries between levels.
+        reflectivity_minus_10_c: 2D reflectivity at -10C
     """
     with computation(BACKWARD), interval(-1, None):
         reflectivity_minus_10_c = MAPL_UNDEF
 
     with computation(BACKWARD), interval(...):
-        if reflectivity_minus_10_c == MAPL_UNDEF and t <= MAPL_TICE - 10.0:
+        if reflectivity_minus_10_c == MAPL_UNDEF and t <= MAPL_TICE - 10.0 and edge_height_above_surface < 25000:
             reflectivity_minus_10_c = reflectivity
 
 
 class RadarDiagnostics(NDSLRuntime):
-    """Port the generic DBZ and NACTR exports from GEOS' moist radar routine.
+    """Coordinate shared radar diagnostics for the moist-physics state.
 
-    ``REFL10CM_MAX`` uses the separate Thompson radar/clock-alarm path and is
-    intentionally not part of this runtime.
+    Computes rain number concentration, simulated reflectivity, and requested
+    radar products. The ``reflectivity_maximum_composite_10cm`` output is not
+    implemented here and raises ``NotImplementedError`` when requested.
     """
 
     def __init__(
@@ -351,5 +354,6 @@ class RadarDiagnostics(NDSLRuntime):
             self._compute_minus_10c_reflectivity(
                 t=self._state.t,
                 reflectivity=self._reflectivity,
+                edge_height_above_surface=self._locals.edge_height_above_surface,
                 reflectivity_minus_10_c=self._state.radar.reflectivity_minus_10_c,
             )

@@ -610,7 +610,7 @@ class GFDLMPV3NamelistConfig:
             if key in mp_nml:
                 # Value came from the namelist file - cast to the declared field type
                 value = mp_nml[key]
-                kwargs[name] = field.type(value)
+                kwargs[name] = field.type(value)  # type: ignore[operator]
 
         # Fields not overridden by the namelist retain their dataclass defaults.
         return cls(**kwargs)
@@ -754,6 +754,6 @@ class GFDLMPV3CloudMPConfig:
     CSSUB: Quantity
 
     @classmethod
-    def init_to_none(cls) -> "GFDLMPV3NamelistConfig":
+    def init_to_none(cls) -> "GFDLMPV3CloudMPConfig":
         """Create an all-None instance, meant to be fully populated afterward."""
         return cls(**{f.name: None for f in dataclasses.fields(cls)})
