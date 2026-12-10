@@ -54,6 +54,16 @@ class GF2020Config:
     beta_shallow: Float = Float(2.2)
     use_linear_subcloud_mass_flux: Int = Int(1)
 
+    # Thermodynamic constants used by cup_env/cup_env_clev.
+    gravity: Float = Float(9.80665)
+    gas_constant_dry_air: Float = Float(287.04)
+    gas_constant_water_vapor: Float = Float(461.5)
+    specific_heat_dry_air: Float = Float(1004.64)
+    latent_heat_vaporization: Float = Float(2.5e6)
+    epsilon_vapor: Float = Float(0.622)
+    minimum_saturation_mixing_ratio: Float = Float(1.0e-8)
+    max_saturation_mixing_ratio: Float = Float(0.05)
+
     # Zero-difference stability/debug switches (Fortran lines 104-107).
     zero_diff_entrainment: Int = Int(0)
     zero_diff_land: Int = Int(0)

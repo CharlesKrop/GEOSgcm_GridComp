@@ -109,3 +109,93 @@ class GF2020Locals(LocalState):
             "dtype": Float,
         }
     )
+
+    # cup_env/cup_env_clev workspace (CUP_gf lines 1570-1607).
+    saturation_mixing_ratio: Local = dataclasses.field(
+        metadata={
+            "name": "saturation_mixing_ratio",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    moist_static_energy: Local = dataclasses.field(
+        metadata={
+            "name": "moist_static_energy",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    saturated_moist_static_energy: Local = dataclasses.field(
+        metadata={
+            "name": "saturated_moist_static_energy",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    cloud_mixing_ratio: Local = dataclasses.field(
+        metadata={
+            "name": "cloud_mixing_ratio",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    cloud_saturation_mixing_ratio: Local = dataclasses.field(
+        metadata={
+            "name": "cloud_saturation_mixing_ratio",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    cloud_moist_static_energy: Local = dataclasses.field(
+        metadata={
+            "name": "cloud_moist_static_energy",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    cloud_saturated_moist_static_energy: Local = dataclasses.field(
+        metadata={
+            "name": "cloud_saturated_moist_static_energy",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    cloud_height: Local = dataclasses.field(
+        metadata={
+            "name": "cloud_height",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    cloud_pressure: Local = dataclasses.field(
+        metadata={
+            "name": "cloud_pressure",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "Pa",
+            "dtype": Float,
+        }
+    )
+    cloud_temperature: Local = dataclasses.field(
+        metadata={
+            "name": "cloud_temperature",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    cloud_gamma: Local = dataclasses.field(
+        metadata={
+            "name": "cloud_gamma",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
