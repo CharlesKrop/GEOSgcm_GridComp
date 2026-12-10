@@ -19,7 +19,7 @@ module GEOS_TurbulenceGridCompMod
   use shoc
   use edmf_mod, only: run_edmf,mfparams
   use scm_surface, only : surface_layer, surface
-  use ieee_exceptions, only: ieee_set_halting_mode
+  use ieee_exceptions
 
 #ifdef _CUDA
   use cudafor
