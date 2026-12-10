@@ -19,6 +19,7 @@ module GEOS_TurbulenceGridCompMod
   use shoc
   use edmf_mod, only: run_edmf,mfparams
   use scm_surface, only : surface_layer, surface
+  use ieee_exceptions, only: ieee_set_halting_mode
 
 #ifdef _CUDA
   use cudafor
@@ -248,6 +249,9 @@ contains
     call ESMF_GridCompGet( GC, CONFIG=CF, NAME=COMP_NAME, RC=STATUS )
     VERIFY_(STATUS)
     Iam = trim(COMP_NAME) // Iam
+
+    print *, "STOPPING IEEE"
+    call ieee_set_halting_mode(ieee_all, .false.)
 
 ! Get my MAPL_Generic state
 !--------------------------
