@@ -1,7 +1,8 @@
 from ndsl import NDSLRuntime, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM
 from ndsl.dsl.gt4py import FORWARD, K, PARALLEL, computation, floor, interval, sqrt
-from ndsl.dsl.typing import FloatField, FloatFieldIJ
+from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ
+from ndsl.stencils.basic_operations_2d import copy_2d
 
 from pyMoist.constants import MAPL_GRAV, MAPL_KAPPA, MAPL_P00, MAPL_RDRY, MAPL_VIREPS
 from pyMoist.saturation_tables import GlobalTable_saturation_tables, saturation_specific_humidity
@@ -233,6 +234,7 @@ class GFPreprocessing(NDSLRuntime):
         self.STOCHASTIC_CNV = STOCHASTIC_CNV
         self.STOCH_TOP = STOCH_TOP
         self.STOCH_BOT = STOCH_BOT
+        self._stoch_cnv_local = self.make_local(quantity_factory, [I_DIM, J_DIM], Float)
         self._derive_state = stencil_factory.from_dims_halo(
             func=_derive_state,
             compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
@@ -255,6 +257,10 @@ class GFPreprocessing(NDSLRuntime):
                 "STOCH_TOP": STOCH_TOP,
                 "STOCH_BOT": STOCH_BOT,
             },
+        )
+        self._copy_stoch_cnv = stencil_factory.from_dims_halo(
+            func=copy_2d,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
         )
         self._compute_sgs_vvel = stencil_factory.from_dims_halo(
             func=_compute_sgs_vvel,
@@ -294,7 +300,7 @@ class GFPreprocessing(NDSLRuntime):
         DNICNV: FloatField,
         TPWI: FloatFieldIJ,
         TPWI_star: FloatFieldIJ,
-        STOCH_CNV: FloatFieldIJ,
+        STOCH_CNV: FloatFieldIJ | None = None,
     ) -> None:
         """Prepare all fields required before the GF2020 interface.
 
@@ -325,7 +331,8 @@ class GFPreprocessing(NDSLRuntime):
             DNICNV: Convective ice number tendency.
             TPWI: Column-integrated water vapor.
             TPWI_star: Column-integrated saturation water vapor.
-            STOCH_CNV: Stochastic convection multiplier.
+            STOCH_CNV: Optional stochastic convection multiplier output. When it
+                is absent, the computed local multiplier is not copied out.
         """
         self._derive_state(
             ZLE=ZLE,
@@ -356,7 +363,9 @@ class GFPreprocessing(NDSLRuntime):
             TPWI=TPWI,
             TPWI_star=TPWI_star,
         )
-        self._compute_stochastic_cnv(STOCH_CNV=STOCH_CNV, T=T)
+        self._compute_stochastic_cnv(STOCH_CNV=self._stoch_cnv_local, T=T)
+        if STOCH_CNV is not None:
+            self._copy_stoch_cnv(input=self._stoch_cnv_local, output=STOCH_CNV)
         self._compute_vertical_velocity(
             OMEGA=OMEGA,
             PL=PL,
