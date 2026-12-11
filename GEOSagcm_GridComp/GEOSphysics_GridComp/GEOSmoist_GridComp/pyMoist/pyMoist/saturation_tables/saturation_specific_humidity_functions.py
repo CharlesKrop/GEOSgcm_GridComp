@@ -80,7 +80,7 @@ def saturation_specific_humidity_liquid_surface(
         qsat = lqu
         ddq = 0.0
     elif t >= TMAXTBL:
-        TABLESIZE_MINUS_1: int32 = TABLESIZE - 1
+        TABLESIZE_MINUS_1 = TABLESIZE - 1
         qsat = esw.A[TABLESIZE_MINUS_1]  # type: ignore
         ddq = 0.0
     else:

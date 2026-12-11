@@ -453,7 +453,7 @@ def eddy_length2(
             kb = K - 1
             kc = K + 1
 
-        brunt = cld_sgs*betdz*(bbb*(hl.at(K=kc)-hl.at(K=kb))+ (bbb*lstarn - (1.+lstarn*dqsat)*tabs) * (total_water.at(K=kc)-total_water.at(K=kb)) + (bbb*constants.fac_cond - (1.+constants.fac_cond*dqsat)*tabs*(qpl.at(K=kc)-qpl.at(K=kb))) + (bbb*constants.fac_sub  - (1.+constants.fac_sub*dqsat)*tabs*(qpi.at(K=kc)-qpi.at(K=kb))))
+        brunt = cld_sgs*betdz*(bbb*(hl.at(K=kc)-hl.at(K=kb))+ (bbb*lstarn - (1.+lstarn*dqsat)*tabs) * (total_water.at(K=kc)-total_water.at(K=kb)) + (bbb*constants.fac_cond - (1.+constants.fac_cond*dqsat)*tabs) * (qpl.at(K=kc)-qpl.at(K=kb)) + (bbb*constants.fac_sub - (1.+constants.fac_sub*dqsat)*tabs) * (qpi.at(K=kc)-qpi.at(K=kb)))
 
     with computation(PARALLEL), interval(1,None):
         bbb = 0.5*(bbb + (1. + constants.epsv*qsatt-wrk-qpl[0,0,-1]-qpi[0,0,-1] + 1.61*tabs[0,0,-1]*dqsat) / (1.+lstarn*dqsat) )
@@ -1043,55 +1043,6 @@ class RUN_SHOC(NDSLRuntime):
         self._set_value_3d(self._locals.Z, Float(0.0))
         self._set_value_3d(self._locals.PLO, Float(0.0))
 
-        # self._locals.zi[:] = 0
-        # self._locals.zl[:] = 0
-        # self._locals.tkh[:] = 0
-        # self._locals.prsl[:] = 0
-        # self._locals.u[:] = 0
-        # self._locals.v[:] = 0
-        # self._locals.omega[:] = 0
-        # self._locals.tabs[:] = 0
-        # self._locals.qwv[:] = 0
-        # self._locals.qcl[:] = 0
-        # self._locals.qci[:] = 0
-        # self._locals.cld_sgs[:] = 0
-        # self._locals.tke[:] = 0
-        # self._locals.wthv_sec[:] = 0
-        # self._locals.wthv_mf[:] = 0
-        # self._locals.qv[:] = 0
-        # self._locals.thv[:] = 0
-        # self._locals.qpl[:] = 0
-        # self._locals.qpi[:] = 0
-        # self._locals.total_water[:] = 0
-        # self._locals.prespot[:] = 0
-        # self._locals.hl[:] = 0
-        # self._locals.adzi[:] = 0
-        # self._locals.adzl[:] = 0
-        # self._locals.def2[:] = 0
-        # self._locals.RI[:] = 0
-        # self._locals.prnum[:] = 0
-        # self._locals.tkesbdiss[:] = 0
-        # self._locals.tkesbshear[:] = 0
-        # self._locals.tkesbbuoy[:] = 0
-        # self._locals.brunt2[:] = 0
-        # self._locals.smixt[:] = 0
-        # self._locals.smixt1[:] = 0
-        # self._locals.smixt2[:] = 0
-        # self._locals.smixt3[:] = 0
-        # self._locals.brunt[:] = 0
-        # self._locals.tscale1[:] = 0
-        # self._locals.brunt_edge[:] = 0
-        # self._locals.isotropy[:] = 0
-        # self._locals.bet[:] = 0
-        # self._locals.dtqw[:] = 0
-        # self._locals.dtqi[:] = 0
-        # self._locals.gamaz[:] = 0
-        # self._locals.ZL0[:] = 0
-        # self._locals.QL[:] = 0
-        # self._locals.QI[:] = 0
-        # self._locals.QA[:] = 0
-        # self._locals.Z[:] = 0
-        # self._locals.PLO[:] = 0
 
         self._setup_preliminary_inputs(
             ZLE=self._state.input.ZLE,
@@ -1164,7 +1115,6 @@ class RUN_SHOC(NDSLRuntime):
             hl=self._locals.hl,
             bet=self._locals.bet,
         )
-
 
         self._define_vertical_grid_increments(
             adzi=self._locals.adzi,

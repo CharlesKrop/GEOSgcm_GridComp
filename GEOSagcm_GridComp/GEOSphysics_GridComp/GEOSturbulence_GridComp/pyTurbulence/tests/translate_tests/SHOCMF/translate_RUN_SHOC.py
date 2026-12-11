@@ -1,5 +1,5 @@
 from f90nml import Namelist
-from ndsl import QuantityFactory, StencilFactory
+from ndsl import StencilFactory
 from ndsl.stencils.testing.savepoint import DataLoader
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM
 from ndsl.stencils.testing.translate import TranslateFortranData2Py
@@ -8,9 +8,6 @@ from ndsl.utils import safe_assign_array
 from pyTurbulence.SHOCMF.shoc import RUN_SHOC
 from pyTurbulence.SHOCMF.config import SHOCMFConfiguration
 from pyTurbulence.SHOCMF.state import SHOCMFState
-from pyTurbulence.SHOCMF.locals import SHOCMFLocals
-from pyMoist.saturation_tables.formulation import SaturationFormulation
-from ndsl.dsl.typing import Bool, BoolFieldIJ, FloatField, FloatFieldIJ, IntField, IntFieldIJ, Int
 
 
 class TranslateRUN_SHOC(TranslateFortranData2Py):
@@ -76,7 +73,7 @@ class TranslateRUN_SHOC(TranslateFortranData2Py):
             self.stencil_factory,
             self.quantity_factory,
             config,
-            
+            state,
         )
 
         # Inputs
@@ -105,8 +102,7 @@ class TranslateRUN_SHOC(TranslateFortranData2Py):
         state.input_output.TKH.field[:] = inputs["TKH_IN"]
 
         run_shoc(
-            state,
-            )
+        )
 
         return {
             "ISOTROPY": state.output.ISOTROPY.view[:],
