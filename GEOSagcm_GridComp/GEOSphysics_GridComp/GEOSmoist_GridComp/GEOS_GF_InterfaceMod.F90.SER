@@ -1125,46 +1125,46 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
          !$ser data CNV_TR=CNV_TR
          !$ser data SGS_VVEL_DP=SGS_VVEL_DP
          !$ser data SGS_VVEL_MD=SGS_VVEL_MD
-         !$ser data SGS_VVEL_SH=SGS_VVEL_SH
-         ! Aerosol components are optional allocatables; mode is savepoint metadata.
-         !$ser verbatim do ser_mode = 1, size(AeroPropsNew)
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
-         !$ser savepoint GF2020-In_part_2 mode=ser_mode
-         !$ser data AER_NMODS=AeroPropsNew(ser_mode)%nmods
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
-         !$ser savepoint GF2020-In_part_3 mode=ser_mode
-         !$ser data AER_NUM=AeroPropsNew(ser_mode)%num
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%dpg)) then
-         !$ser savepoint GF2020-In_part_4 mode=ser_mode
-         !$ser data AER_DPG=AeroPropsNew(ser_mode)%dpg
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%sig)) then
-         !$ser savepoint GF2020-In_part_5 mode=ser_mode
-         !$ser data AER_SIG=AeroPropsNew(ser_mode)%sig
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%den)) then
-         !$ser savepoint GF2020-In_part_6 mode=ser_mode
-         !$ser data AER_DEN=AeroPropsNew(ser_mode)%den
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%kap)) then
-         !$ser savepoint GF2020-In_part_7 mode=ser_mode
-         !$ser data AER_KAP=AeroPropsNew(ser_mode)%kap
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fdust)) then
-         !$ser savepoint GF2020-In_part_8 mode=ser_mode
-         !$ser data AER_FDUST=AeroPropsNew(ser_mode)%fdust
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fsoot)) then
-         !$ser savepoint GF2020-In_part_9 mode=ser_mode
-         !$ser data AER_FSOOT=AeroPropsNew(ser_mode)%fsoot
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%forg)) then
-         !$ser savepoint GF2020-In_part_10 mode=ser_mode
-         !$ser data AER_FORG=AeroPropsNew(ser_mode)%forg
-         !$ser verbatim endif
-         !$ser verbatim enddo
+         !!$ser data SGS_VVEL_SH=SGS_VVEL_SH
+         !! Aerosol components are optional allocatables; mode is savepoint metadata.
+         !!$ser verbatim do ser_mode = 1, size(AeroPropsNew)
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
+         !!$ser savepoint GF2020-In_part_2 mode=ser_mode
+         !!$ser data AER_NMODS=AeroPropsNew(ser_mode)%nmods
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
+         !!$ser savepoint GF2020-In_part_3 mode=ser_mode
+         !!$ser data AER_NUM=AeroPropsNew(ser_mode)%num
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%dpg)) then
+         !!$ser savepoint GF2020-In_part_4 mode=ser_mode
+         !!$ser data AER_DPG=AeroPropsNew(ser_mode)%dpg
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%sig)) then
+         !!$ser savepoint GF2020-In_part_5 mode=ser_mode
+         !!$ser data AER_SIG=AeroPropsNew(ser_mode)%sig
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%den)) then
+         !!$ser savepoint GF2020-In_part_6 mode=ser_mode
+         !!$ser data AER_DEN=AeroPropsNew(ser_mode)%den
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%kap)) then
+         !!$ser savepoint GF2020-In_part_7 mode=ser_mode
+         !!$ser data AER_KAP=AeroPropsNew(ser_mode)%kap
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fdust)) then
+         !!$ser savepoint GF2020-In_part_8 mode=ser_mode
+         !!$ser data AER_FDUST=AeroPropsNew(ser_mode)%fdust
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fsoot)) then
+         !!$ser savepoint GF2020-In_part_9 mode=ser_mode
+         !!$ser data AER_FSOOT=AeroPropsNew(ser_mode)%fsoot
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%forg)) then
+         !!$ser savepoint GF2020-In_part_10 mode=ser_mode
+         !!$ser data AER_FORG=AeroPropsNew(ser_mode)%forg
+         !!$ser verbatim endif
+         !!$ser verbatim enddo
          call GF2020_Interface( &
               !--- Grid and Timing
               IM, JM, LM, LONS, LATS, GF_DT, &
@@ -1299,44 +1299,44 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
          !$ser data DNICNV=DNICNV
          !$ser data DQLDT_DC=DQLDT_DC
          !$ser data DQIDT_DC=DQIDT_DC
-         !$ser verbatim do ser_mode = 1, size(AeroPropsNew)
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
-         !$ser savepoint GF2020-Out_part_2 mode=ser_mode
-         !$ser data AER_NMODS=AeroPropsNew(ser_mode)%nmods
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
-         !$ser savepoint GF2020-Out_part_3 mode=ser_mode
-         !$ser data AER_NUM=AeroPropsNew(ser_mode)%num
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%dpg)) then
-         !$ser savepoint GF2020-Out_part_4 mode=ser_mode
-         !$ser data AER_DPG=AeroPropsNew(ser_mode)%dpg
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%sig)) then
-         !$ser savepoint GF2020-Out_part_5 mode=ser_mode
-         !$ser data AER_SIG=AeroPropsNew(ser_mode)%sig
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%den)) then
-         !$ser savepoint GF2020-Out_part_6 mode=ser_mode
-         !$ser data AER_DEN=AeroPropsNew(ser_mode)%den
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%kap)) then
-         !$ser savepoint GF2020-Out_part_7 mode=ser_mode
-         !$ser data AER_KAP=AeroPropsNew(ser_mode)%kap
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fdust)) then
-         !$ser savepoint GF2020-Out_part_8 mode=ser_mode
-         !$ser data AER_FDUST=AeroPropsNew(ser_mode)%fdust
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fsoot)) then
-         !$ser savepoint GF2020-Out_part_9 mode=ser_mode
-         !$ser data AER_FSOOT=AeroPropsNew(ser_mode)%fsoot
-         !$ser verbatim endif
-         !$ser verbatim if (allocated(AeroPropsNew(ser_mode)%forg)) then
-         !$ser savepoint GF2020-Out_part_10 mode=ser_mode
-         !$ser data AER_FORG=AeroPropsNew(ser_mode)%forg
-         !$ser verbatim endif
-         !$ser verbatim enddo
+         !!$ser verbatim do ser_mode = 1, size(AeroPropsNew)
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
+         !!$ser savepoint GF2020-Out_part_2 mode=ser_mode
+         !!$ser data AER_NMODS=AeroPropsNew(ser_mode)%nmods
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
+         !!$ser savepoint GF2020-Out_part_3 mode=ser_mode
+         !!$ser data AER_NUM=AeroPropsNew(ser_mode)%num
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%dpg)) then
+         !!$ser savepoint GF2020-Out_part_4 mode=ser_mode
+         !!$ser data AER_DPG=AeroPropsNew(ser_mode)%dpg
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%sig)) then
+         !!$ser savepoint GF2020-Out_part_5 mode=ser_mode
+         !!$ser data AER_SIG=AeroPropsNew(ser_mode)%sig
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%den)) then
+         !!$ser savepoint GF2020-Out_part_6 mode=ser_mode
+         !!$ser data AER_DEN=AeroPropsNew(ser_mode)%den
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%kap)) then
+         !!$ser savepoint GF2020-Out_part_7 mode=ser_mode
+         !!$ser data AER_KAP=AeroPropsNew(ser_mode)%kap
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fdust)) then
+         !!$ser savepoint GF2020-Out_part_8 mode=ser_mode
+         !!$ser data AER_FDUST=AeroPropsNew(ser_mode)%fdust
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fsoot)) then
+         !!$ser savepoint GF2020-Out_part_9 mode=ser_mode
+         !!$ser data AER_FSOOT=AeroPropsNew(ser_mode)%fsoot
+         !!$ser verbatim endif
+         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%forg)) then
+         !!$ser savepoint GF2020-Out_part_10 mode=ser_mode
+         !!$ser data AER_FORG=AeroPropsNew(ser_mode)%forg
+         !!$ser verbatim endif
+         !!$ser verbatim enddo
     ELSE
          !- call GF/GEOS5 interface routine
          ! PLE and PL are passed in Pa
