@@ -29,7 +29,6 @@ class SHOCGEOSInterface(UserCode):
         ndsl_stack = get_NDSL_physics(mapl_state)
         self.config = SHOCMFConfiguration(
             dtn=MAPLPy.get_resource("DSL__SHOC_DT:", mapl_state, default=Float(0)),
-            print("pySHOC DTN: ", dtn, flush=True)
             PRNUMBER=MAPLPy.get_resource("TURBULENCE_SHC_PRNUM:", mapl_state, default=Float(-0.9)),
             BUOYOPT=MAPLPy.get_resource("TURBULENCE_SHC_BUOY_OPTION:", mapl_state, default=Int(2)),
             LENOPT=MAPLPy.get_resource("TURBULENCE_SHC_LENOPT:", mapl_state, default=Int(3)),
@@ -41,6 +40,7 @@ class SHOCGEOSInterface(UserCode):
             Ck=MAPLPy.get_resource("TURBULENCE_SHC_CK:", mapl_state, default=Float(.1)),
             shoc_lambda=MAPLPy.get_resource("TURBULENCE_SHC_LAMBDA:", mapl_state, default=Float(.25)),
         )
+        print("pySHOC DTN: ", self.config.dtn, flush=True)
 
     def run(self, mapl_state, import_state, export_state) -> None:
         raise RuntimeError("SHOC requires pyTurbulence integration requires `run_with_internal`")
