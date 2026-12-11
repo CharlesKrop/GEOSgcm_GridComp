@@ -29,6 +29,7 @@ class SHOCGEOSInterface(UserCode):
         ndsl_stack = get_NDSL_physics(mapl_state)
         self.config = SHOCMFConfiguration(
             dtn=MAPLPy.get_resource("DSL__SHOC_DT:", mapl_state, default=Float(0)),
+            print("pySHOC DTN: ", dtn, flush=True)
             PRNUMBER=MAPLPy.get_resource("TURBULENCE_SHC_PRNUM:", mapl_state, default=Float(-0.9)),
             BUOYOPT=MAPLPy.get_resource("TURBULENCE_SHC_BUOY_OPTION:", mapl_state, default=Int(2)),
             LENOPT=MAPLPy.get_resource("TURBULENCE_SHC_LENOPT:", mapl_state, default=Int(3)),
