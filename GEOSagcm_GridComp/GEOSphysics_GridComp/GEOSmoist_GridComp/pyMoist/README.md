@@ -30,10 +30,11 @@ states are nested under their process state:
 
 ```text
 PhysicsState
-|-- atmos, grid_data, surface, boundary_layer
+|-- atmos, grid_data, surface, boundary_layer, dynamics_input, forcing
 |-- mixing_ratio, cloud_fraction, concentration
 |-- convection_state: ConvectionState
-|   `-- shallow_precipitation: rain, snow
+|   |-- deep_tendencies, deep_cloud, deep_precipitation, deep_fill_tendencies
+|   `-- gf_state: GFState (plume, closure, convection_tracer)
 `-- microphysics_state: MicrophysicsState
     |-- surface, vertical_motion, liquid_water_static_energy, total_water
     |-- cloud, radar, radiation_field, cloud_particle_effective_radius
@@ -46,10 +47,12 @@ PhysicsState
 
 The top-level categories hold fields written by both convection and
 microphysics, along with shared inputs and related fields kept together.
-[`ConvectionState`](pyMoist/convection/state.py) holds fields written by
-convection, including shallow precipitation sources read by microphysics. The
+[`ConvectionState`](pyMoist/convection/state.py) holds deep-convection
+tendencies, cloud and precipitation exports, including fields read by
+microphysics. [`GFState`](pyMoist/convection/gf/state.py) holds GF-specific
+plume and closure diagnostics and the cold-pool memory. The
 `grid_data` substate groups grid-cell area, the Moist prologue's convective
-fraction, and surface type.
+fraction and surface type, plus latitude and longitude.
 [`MicrophysicsState`](pyMoist/microphysics/state.py) groups fields written by
 multiple microphysics schemes, while
 [`GFDL1MState`](pyMoist/microphysics/gfdl_1m/state.py) holds GFDL-specific
@@ -59,9 +62,27 @@ both GFDL stages have one copy. The GFDL runtime passes a substate to a lower
 stage only when that stage uses all of its fields. Each substate inherits from
 NDSL's `State` class and can be allocated independently.
 
-GF and UW still use their own state classes and have not yet been migrated to
-`PhysicsState`. The GFDL bridge maps the implemented fields to the existing
-MAPL states.
+The new GF state follows the current `GF_Run` and `GF2020_INTERFACE` fields.
+Shared environmental inputs stay in the top-level groups: `dynamics_input`
+corresponds to `*_DYN_IN`, and `forcing` contains `DTDTDYN`, `DQVDTDYN`,
+`RADSW`, `RADLW`, `DTDT_BL` and `DQDT_BL`. `atmos.buoyancy` corresponds to
+the Moist prologue's `BYNCY`. The boundary-layer field
+`boundary_layer_level_for_uw_shallow_conv` corresponds to `KPBL_SC`, including
+the value passed to GF. Common fields use `t`, `p`, and `w` for
+temperature, pressure, and vertical velocity; pressure velocity uses `omega`.
+Derived quantities such as pressure at layer
+centers, surface-relative height and precipitation-flux intermediates are
+workspaces, not persistent state. Transported chemistry tracers use the
+separate `ConvectionTracers` state, not `CNV_TR`.
+`CNV_PRC3` and the negative-fill diagnostics use the units of the calculated
+values in the new state, which differ from their MAPL export specifications.
+No conversion is performed by these state definitions.
+
+The legacy GF and UW runtimes and bridges still use their own state classes;
+the new GF state is not wired into them. The GFDL bridge maps its implemented
+fields to the existing MAPL states. As with other NDSL states, `empty` does not
+initialize field values: a future GF bridge must populate inputs and preserve
+the held tendencies on steps when its alarm does not ring.
 
 ## Contributing
 

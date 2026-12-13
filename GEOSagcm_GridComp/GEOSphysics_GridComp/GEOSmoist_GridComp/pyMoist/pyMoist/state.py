@@ -76,6 +76,14 @@ class Atmos(State):
             "dtype": Float,
         }
     )
+    buoyancy: Quantity = dataclasses.field(
+        metadata={
+            "name": "buoyancy",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "m s-2",
+            "dtype": Float,
+        }
+    )
 
 
 @dataclasses.dataclass
@@ -103,6 +111,22 @@ class Grid(State):
             "name": "surface_type",
             "dims": [I_DIM, J_DIM],
             "units": "1",
+            "dtype": Float,
+        }
+    )
+    latitude: Quantity = dataclasses.field(
+        metadata={
+            "name": "latitude",
+            "dims": [I_DIM, J_DIM],
+            "units": "radians",
+            "dtype": Float,
+        }
+    )
+    longitude: Quantity = dataclasses.field(
+        metadata={
+            "name": "longitude",
+            "dims": [I_DIM, J_DIM],
+            "units": "radians",
             "dtype": Float,
         }
     )
@@ -144,6 +168,38 @@ class Surface(State):
             "dtype": Float,
         }
     )
+    t_2m: Quantity = dataclasses.field(
+        metadata={
+            "name": "t_2m",
+            "dims": [I_DIM, J_DIM],
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    specific_humidity_2m: Quantity = dataclasses.field(
+        metadata={
+            "name": "specific_humidity_2m",
+            "dims": [I_DIM, J_DIM],
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    t: Quantity = dataclasses.field(
+        metadata={
+            "name": "surface_t",
+            "dims": [I_DIM, J_DIM],
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    specific_humidity: Quantity = dataclasses.field(
+        metadata={
+            "name": "surface_specific_humidity",
+            "dims": [I_DIM, J_DIM],
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
 
 
 @dataclasses.dataclass
@@ -171,6 +227,106 @@ class BoundaryLayer(State):
             "name": "boundary_layer_level_for_uw_shallow_conv",
             "dims": [I_DIM, J_DIM],
             "units": "1",
+            "dtype": Float,
+        }
+    )
+
+
+@dataclasses.dataclass
+class DynamicsInput(State):
+    """Atmospheric fields at the beginning of the dynamics time step."""
+
+    p_interface: Quantity = dataclasses.field(
+        metadata={
+            "name": "p_interface_timestep_start",
+            "dims": [I_DIM, J_DIM, K_INTERFACE_DIM],
+            "units": "Pa",
+            "dtype": Float,
+        }
+    )
+    t: Quantity = dataclasses.field(
+        metadata={
+            "name": "t_timestep_start",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    u: Quantity = dataclasses.field(
+        metadata={
+            "name": "u_timestep_start",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    v: Quantity = dataclasses.field(
+        metadata={
+            "name": "v_timestep_start",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    vapor: Quantity = dataclasses.field(
+        metadata={
+            "name": "vapor_timestep_start",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+
+
+@dataclasses.dataclass
+class Forcing(State):
+    """Dynamics, radiation and boundary-layer forcing at layer centers."""
+
+    dt_dt_dynamics: Quantity = dataclasses.field(
+        metadata={
+            "name": "dt_dt_dynamics",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "K s-1",
+            "dtype": Float,
+        }
+    )
+    vapor_dynamics: Quantity = dataclasses.field(
+        metadata={
+            "name": "vapor_dynamics",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "kg kg-1 s-1",
+            "dtype": Float,
+        }
+    )
+    dt_dt_shortwave: Quantity = dataclasses.field(
+        metadata={
+            "name": "dt_dt_shortwave",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "K s-1",
+            "dtype": Float,
+        }
+    )
+    dt_dt_longwave: Quantity = dataclasses.field(
+        metadata={
+            "name": "dt_dt_longwave",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "K s-1",
+            "dtype": Float,
+        }
+    )
+    dt_dt_boundary_layer: Quantity = dataclasses.field(
+        metadata={
+            "name": "dt_dt_boundary_layer",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "K s-1",
+            "dtype": Float,
+        }
+    )
+    vapor_boundary_layer: Quantity = dataclasses.field(
+        metadata={
+            "name": "vapor_boundary_layer",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "kg kg-1 s-1",
             "dtype": Float,
         }
     )
@@ -298,6 +454,8 @@ class PhysicsState(State):
     grid_data: Grid
     surface: Surface
     boundary_layer: BoundaryLayer
+    dynamics_input: DynamicsInput
+    forcing: Forcing
     mixing_ratio: MixingRatio
     cloud_fraction: CloudFraction
     concentration: Concentration
