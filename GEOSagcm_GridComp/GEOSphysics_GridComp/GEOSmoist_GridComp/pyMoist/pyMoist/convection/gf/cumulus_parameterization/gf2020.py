@@ -1,6 +1,6 @@
 from ndsl import NDSLRuntime, StencilFactory, QuantityFactory
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import CumulusParameterizationPreprocessing
-from GEOSagcm_GridComp.GEOSphysics_GridComp.GEOSmoist_GridComp.pyMoist.pyMoist.convection.gf.cumulus_parameterization.driver.driver import CumulusParameterizationDriver
+from pyMoist.convection.gf.cumulus_parameterization.driver.driver import CumulusParameterizationDriver
 from pyMoist.convection.gf.cumulus_parameterization.postprocessing import CumulusParameterizationPostprocessing
 
 

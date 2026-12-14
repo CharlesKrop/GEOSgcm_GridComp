@@ -6,7 +6,7 @@ from ndsl.dsl.typing import Float
 
 
 @dataclasses.dataclass
-class GFPlumeDiagnostics(State):
+class PlumeDiagnostics(State):
     """GF deep, congestus and shallow plume diagnostics."""
 
     p_cloud_top_deep: Quantity = dataclasses.field(
@@ -188,7 +188,7 @@ class GFPlumeDiagnostics(State):
 
 
 @dataclasses.dataclass
-class GFClosureDiagnostics(State):
+class ClosureDiagnostics(State):
     """GF cloud-work functions, time scales and column diagnostics."""
 
     work_function_0: Quantity = dataclasses.field(
@@ -313,5 +313,5 @@ class GFState(State):
             "dtype": Float,
         }
     )
-    plume: GFPlumeDiagnostics
-    closure: GFClosureDiagnostics
+    plume: PlumeDiagnostics
+    closure: ClosureDiagnostics
