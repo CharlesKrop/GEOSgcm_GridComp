@@ -5,14 +5,14 @@ from ndsl.dsl.typing import Bool, Float, Int
 
 @dataclass
 class GFConfig:
-    """GF interface resources, supplied after resolving MAPL defaults.
+    """GF interface resources and shared physics settings after resolving MAPL defaults.
 
     Resource defaults can depend on the vertical grid, compatibility flags,
     scheme selection, or the Moist timestep. Fields use the resource labels;
     plume suffixes DP, SH, and MD mean deep, shallow, and congestus.
     """
 
-    GF_DT: Float
+    DTIME: Float
     """Convection alarm interval [s]."""
     CONVECTION_TRACER: Int
     """Enable the diagnostic convection tracer."""
@@ -20,6 +20,10 @@ class GFConfig:
     """Select the Python GF2020 implementation."""
     USE_GF2020: Int
     """Select GF2020 instead of the legacy GF scheme."""
+    USE_CUP_2M_MOISTURE: Bool
+    """Enable two-moment moisture in the convective plume."""
+    ICE_FRACTION_POLYNOMIAL: Int
+    """Select the temperature-dependent liquid/ice partitioning curve."""
     REPORT_GF_NEGATIVES: Bool
     """Report negative quantities after convection."""
     GF_ENV_SETTING: str

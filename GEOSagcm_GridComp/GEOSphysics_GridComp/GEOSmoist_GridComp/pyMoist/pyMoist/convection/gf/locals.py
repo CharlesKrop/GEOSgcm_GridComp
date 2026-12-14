@@ -81,3 +81,19 @@ class GFLocals(LocalState):
             "dtype": Float,
         }
     )
+    evaporation_sublimation: Local = dataclasses.field(
+        metadata={
+            "name": "evaporation_sublimation",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "kg kg-1 s-1",
+            "dtype": Float,
+        }
+    )
+    precipitation_flux: Local = dataclasses.field(
+        metadata={
+            "name": "precipitation_flux",
+            "dims": [I_DIM, J_DIM, K_INTERFACE_DIM],
+            "units": "kg m-2 s-1",
+            "dtype": Float,
+        }
+    )

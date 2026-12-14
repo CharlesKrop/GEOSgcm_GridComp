@@ -274,6 +274,7 @@ class GFPreprocessing(NDSLRuntime):
 
     def __call__(
         self,
+        alarm_is_ringing: bool,
         z_interface: Quantity,
         p_interface: Quantity,
         t: Quantity,
@@ -305,6 +306,7 @@ class GFPreprocessing(NDSLRuntime):
         """Prepare all fields required before the going to the GF2020 cumulus parameterization scheme.
 
         Args:
+            alarm_is_ringing: Whether GF will run on this Moist timestep.
             z_interface: Geopotential height at layer interfaces.
             p_interface: Pressure at layer interfaces in pascals.
             t: Layer temperature in kelvins.
@@ -344,41 +346,42 @@ class GFPreprocessing(NDSLRuntime):
             th=th,
             mass=mass,
         )
-        self._prepare_area_and_outputs(
-            area=area,
-            convection_fraction=convection_fraction,
-            adjusted_area=adjusted_area,
-            dliquid_dt=dliquid_dt,
-            dice_dt=dice_dt,
-            ddroplet_number_dt=ddroplet_number_dt,
-            dice_number_dt=dice_number_dt,
-        )
-        self._compute_tpwi(
-            mixing_ratio=mixing_ratio_vapor,
-            mass=mass,
-            t=t,
-            p=p,
-            esx=self._esx,
-            precipitable_water=precipitable_water,
-            saturation_precipitable_water=saturation_precipitable_water,
-        )
-        self._compute_stochastic_multiplier(stochastic_multiplier=stochastic_multiplier, t=t)
-        if stochastic_multiplier_diagnostic is not None:
-            self._copy_2d(input=stochastic_multiplier, output=stochastic_multiplier_diagnostic)
-
-        if self._config.USE_GF2020:
-            self._compute_vertical_velocity(
-                omega=omega,
-                p=p,
-                t=t,
+        if alarm_is_ringing:
+            self._prepare_area_and_outputs(
+                area=area,
+                convection_fraction=convection_fraction,
+                adjusted_area=adjusted_area,
+                dliquid_dt=dliquid_dt,
+                dice_dt=dice_dt,
+                ddroplet_number_dt=ddroplet_number_dt,
+                dice_number_dt=dice_number_dt,
+            )
+            self._compute_tpwi(
                 mixing_ratio=mixing_ratio_vapor,
-                w=w,
+                mass=mass,
+                t=t,
+                p=p,
+                esx=self._esx,
+                precipitable_water=precipitable_water,
+                saturation_precipitable_water=saturation_precipitable_water,
             )
-            self._compute_sgs_vvel(
-                edge_height_above_surface=edge_height_above_surface,
-                w=w,
-                buoyancy=buoyancy,
-                w_subgrid_deep=w_subgrid_deep,
-                w_subgrid_mid=w_subgrid_mid,
-                w_subgrid_shallow=w_subgrid_shallow,
-            )
+            self._compute_stochastic_multiplier(stochastic_multiplier=stochastic_multiplier, t=t)
+            if stochastic_multiplier_diagnostic is not None:
+                self._copy_2d(input=stochastic_multiplier, output=stochastic_multiplier_diagnostic)
+
+            if self._config.USE_GF2020:
+                self._compute_vertical_velocity(
+                    omega=omega,
+                    p=p,
+                    t=t,
+                    mixing_ratio=mixing_ratio_vapor,
+                    w=w,
+                )
+                self._compute_sgs_vvel(
+                    edge_height_above_surface=edge_height_above_surface,
+                    w=w,
+                    buoyancy=buoyancy,
+                    w_subgrid_deep=w_subgrid_deep,
+                    w_subgrid_mid=w_subgrid_mid,
+                    w_subgrid_shallow=w_subgrid_shallow,
+                )

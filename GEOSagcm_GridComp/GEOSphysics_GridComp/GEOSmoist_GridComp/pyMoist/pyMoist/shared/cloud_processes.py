@@ -928,6 +928,7 @@ def ice_fraction(
     t: Float,
     convection_fraction: Float,
     surface_type: Float,
+    polynomial: Int = ICE_FRACTION_POLYNOMIAL,
 ):
     """Determine the ice/liquid fraction.
 
@@ -935,6 +936,7 @@ def ice_fraction(
         t (Float): Temperature in kelvin.
         convection_fraction (Float): Fraction of the grid cell associated with convection.
         surface_type (Float): Surface category used by the selected parameterization.
+        polynomial: Ice-fraction parameterization selector.
 
     Returns:
         Fraction of condensate assigned to ice.
@@ -942,7 +944,7 @@ def ice_fraction(
     # save an integer copy of surface type for comparisons
     surface_type_int = int(round_away_from_zero(surface_type))
 
-    if ICE_FRACTION_POLYNOMIAL == RAW_MODIS_POLYNOMIAL:
+    if polynomial == RAW_MODIS_POLYNOMIAL:
         # Use MODIS polynomial from Hu et al, DOI: (10.1029/2009JD012384)
         tc = max(-46.0, min(t - MAPL_TICE, 46.0))  # convert to celcius and limit range from -46:46 C
         # Match the reference Fortran compiler's integer-power multiplication order.
@@ -951,7 +953,7 @@ def ice_fraction(
         ptc = 7.6725 + 1.0118 * tc + 0.1422 * tc_squared + 0.0106 * tc**3 + 0.000339 * tc_fourth + 0.00000395 * (tc_fourth * tc)
         ice_fraction = 1.0 - (1.0 / (1.0 + exp(-1 * ptc)))
 
-    elif ICE_FRACTION_POLYNOMIAL == JASON_ICE_POLYNOMIAL:
+    elif polynomial == JASON_ICE_POLYNOMIAL:
         # ------------------------------------------------------------------
         # 1. Convective / Anvil Cloud Ice Fraction (ICEFRCT_C)
         # ------------------------------------------------------------------
@@ -1002,7 +1004,7 @@ def ice_fraction(
         # Combine the Convective and Mesh functions
         ice_fraction = ice_fraction_m * (1.0 - convection_fraction) + ice_fraction_c * (convection_fraction)
 
-    elif ICE_FRACTION_POLYNOMIAL == V12_ICE_POLYNOMIAL:
+    elif polynomial == V12_ICE_POLYNOMIAL:
         # This mode forced surface_type to an integer before comparison
         surface_type_int = int(round_away_from_zero(surface_type))
 

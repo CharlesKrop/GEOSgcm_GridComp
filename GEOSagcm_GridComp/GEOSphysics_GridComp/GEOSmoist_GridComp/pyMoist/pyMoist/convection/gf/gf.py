@@ -1,4 +1,6 @@
-from ndsl import NDSLRuntime, QuantityFactory, StencilFactory
+from typing import TYPE_CHECKING
+
+from ndsl import NDSLRuntime, QuantityFactory, State, StencilFactory
 
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization.gf2020 import GF2020CumulusParameterization
@@ -6,19 +8,29 @@ from pyMoist.convection.gf.locals import GFLocals
 from pyMoist.convection.gf.postprocessing import GFPostprocessing
 from pyMoist.convection.gf.preprocessing import GFPreprocessing
 from pyMoist.saturation_tables import get_saturation_vapor_pressure_table
-from pyMoist.state import PhysicsState
+
+if TYPE_CHECKING:
+    from pyMoist.state import PhysicsState
+else:
+    PhysicsState = State
 
 
 class GF(NDSLRuntime):
     """Coordinate GF preprocessing, cumulus parameterization, and postprocessing."""
 
-    def __init__(self, stencil_factory: StencilFactory, quantity_factory: QuantityFactory, config: GFConfig) -> None:
+    def __init__(
+        self,
+        stencil_factory: StencilFactory,
+        quantity_factory: QuantityFactory,
+        config: GFConfig,
+    ) -> None:
         """Initialize GF components and their shared workspace.
 
         Args:
             stencil_factory: Factory used to compile NDSL stencils.
             quantity_factory: Factory used to allocate workspace fields.
             config: GF interface configuration.
+            moist_dt: Moist timestep [s].
         """
         super().__init__(stencil_factory)
 
@@ -29,17 +41,18 @@ class GF(NDSLRuntime):
 
         # NOTE FOR TOBIAS: everything inside GF2020_INTERFACE in GEOS_GF_InterfaceMod.F90
         self._cumulus_parameterization = GF2020CumulusParameterization(stencil_factory, quantity_factory)
-        
-        # NOTE FOR TOBIAS: everything after GF2020_INTERFACE in GEOS_GF_InterfaceMod.F90
-        self._postprocessing = GFPostprocessing(stencil_factory, quantity_factory)
 
-    def __call__(self, state: PhysicsState) -> None:
+        self._postprocessing = GFPostprocessing(stencil_factory, quantity_factory, config)
+
+    def __call__(self, state: PhysicsState, alarm_is_ringing: bool) -> None:
         """Run GF using the supplied moist-physics state.
 
         Args:
             state: Shared inputs and convection diagnostics updated in place.
+            alarm_is_ringing: Whether to run GF rather than reuse held tendencies.
         """
         self._preprocessing(
+            alarm_is_ringing=alarm_is_ringing,
             z_interface=state.atmos.z_interface,
             p_interface=state.atmos.p_interface,
             t=state.atmos.t,
@@ -68,5 +81,46 @@ class GF(NDSLRuntime):
             stochastic_multiplier=self._locals.stochastic_multiplier,
             stochastic_multiplier_diagnostic=state.convection_state.gf_state.closure.stochastic_multiplier,
         )
-        self._cumulus_parameterization()
-        self._postprocessing()
+        if alarm_is_ringing:
+            self._cumulus_parameterization()
+
+        self._postprocessing(
+            alarm_is_ringing=alarm_is_ringing,
+            t=state.atmos.t,
+            u=state.atmos.u,
+            v=state.atmos.v,
+            vapor=state.mixing_ratio.vapor,
+            large_scale_liquid=state.mixing_ratio.large_scale_liquid,
+            convective_liquid=state.mixing_ratio.convective_liquid,
+            large_scale_ice=state.mixing_ratio.large_scale_ice,
+            convective_ice=state.mixing_ratio.convective_ice,
+            convective_cloud_fraction=state.cloud_fraction.convective,
+            convection_fraction=state.grid_data.convection_fraction,
+            surface_type=state.grid_data.surface_type,
+            du_dt=state.convection_state.deep_tendencies.u,
+            dv_dt=state.convection_state.deep_tendencies.v,
+            dt_dt=state.convection_state.deep_tendencies.t,
+            dvapor_dt=state.convection_state.deep_tendencies.vapor,
+            dliquid_dt=state.convection_state.deep_tendencies.liquid,
+            dice_dt=state.convection_state.deep_tendencies.ice,
+            dcloud_fraction_dt=state.convection_state.deep_tendencies.cloud_fraction,
+            condensate_source=state.convection_state.deep_cloud.condensate_source,
+            detrained_mass_flux=state.convection_state.deep_cloud.detrained_mass_flux,
+            condensate=state.convection_state.deep_cloud.condensate,
+            precipitation_generated=state.convection_state.deep_cloud.precipitation_generated,
+            evaporation_sublimation=self._locals.evaporation_sublimation,
+            precipitation_flux=self._locals.precipitation_flux,
+            evaporation=state.convection_state.deep_precipitation.evaporation,
+            sublimation=state.convection_state.deep_precipitation.sublimation,
+            liquid_flux=state.convection_state.deep_precipitation.liquid_flux,
+            ice_flux=state.convection_state.deep_precipitation.ice_flux,
+            ice_fraction_diagnostic=state.convection_state.deep_cloud.ice_fraction,
+            rain_source=state.convection_state.deep_precipitation.rain_source,
+            water_path=state.convection_state.deep_cloud.water_path,
+            fill_tendency_vapor=state.convection_state.deep_fill_tendencies.vapor,
+            fill_tendency_large_scale_liquid=state.convection_state.deep_fill_tendencies.large_scale_liquid,
+            fill_tendency_convective_liquid=state.convection_state.deep_fill_tendencies.convective_liquid,
+            fill_tendency_large_scale_ice=state.convection_state.deep_fill_tendencies.large_scale_ice,
+            fill_tendency_convective_ice=state.convection_state.deep_fill_tendencies.convective_ice,
+            mass=self._locals.mass,
+        )
