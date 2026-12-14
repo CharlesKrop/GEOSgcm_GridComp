@@ -986,6 +986,20 @@ subroutine GFDL_1M_Run (GC, IMPORT, EXPORT, CLOCK, RC)
       !$ser data SL3=SL3
       !$ser data WTHV2=WTHV2
       !$ser data WQL=WQL
+      !$ser data EVAPC=EVAPC
+      !$ser data SUBLC=SUBLC
+      !$ser data PDFITERS=PDFITERS
+      !$ser data RHX=RHX
+      !$ser data DQVDT_macro=DQVDT_macro
+      !$ser data DQIDT_macro=DQIDT_macro
+      !$ser data DQLDT_macro=DQLDT_macro
+      !$ser data DQADT_macro=DQADT_macro
+      !$ser data DQRDT_macro=DQRDT_macro
+      !$ser data DQSDT_macro=DQSDT_macro
+      !$ser data DQGDT_macro=DQGDT_macro
+      !$ser data DUDT_macro=DUDT_macro
+      !$ser data DVDT_macro=DVDT_macro
+      !$ser data DTDT_macro=DTDT_macro
 
       !$OMP parallel do default(none) &
       !$OMP shared(LM, JM, IM, DUDT_macro, DVDT_macro, DTDT_macro, DQVDT_macro, &
@@ -1092,6 +1106,8 @@ subroutine GFDL_1M_Run (GC, IMPORT, EXPORT, CLOCK, RC)
        ! evap/subl/pdf
         call MAPL_GetPointer(EXPORT, RHCRIT3D,  'RHCRIT', ALLOC=.TRUE., RC=STATUS); VERIFY_(STATUS)
         !$ser savepoint GFDL1M-In_part_12
+        !$ser data RHCRIT=RHCRIT3D
+        !$ser savepoint GFDL1M_Macrophysics-In_part_4
         !$ser data RHCRIT=RHCRIT3D
          
         !$OMP parallel do default(none) &
@@ -1443,7 +1459,47 @@ subroutine GFDL_1M_Run (GC, IMPORT, EXPORT, CLOCK, RC)
     !$ser data AREA=AREA
     !$ser data SRF_TYPE=SRF_TYPE
     !$ser data FRLAND=FRLAND
+    !$ser data RAD_CF=RAD_CF
+    !$ser data RAD_QV=RAD_QV
+    !$ser data RAD_QL=RAD_QL
+    !$ser data RAD_QI=RAD_QI
+    !$ser data RAD_QR=RAD_QR
+    !$ser data RAD_QS=RAD_QS
+    !$ser data RAD_QG=RAD_QG
+    !$ser data CLDREFFL=CLDREFFL
+    !$ser data CLDREFFI=CLDREFFI
     !$ser data PRCP_WATER=PRCP_WATER
+    !$ser data PRCP_RAIN=PRCP_RAIN
+    !$ser data PRCP_SNOW=PRCP_SNOW
+    !$ser data PRCP_ICE=PRCP_ICE
+    !$ser data PRCP_GRAUPEL=PRCP_GRAUPEL
+    !$ser data LS_PRCP=LS_PRCP
+    !$ser data LS_SNR=LS_SNR
+    !$ser data ICE=ICE
+    !$ser data FRZR=FRZR
+    !$ser data REV_LS=REV_LS
+    !$ser data RSU_LS=RSU_LS
+    !$ser data PFL_AN=PFL_AN
+    !$ser data PFL_LS=PFL_LS
+    !$ser data PFI_AN=PFI_AN
+    !$ser data PFI_LS=PFI_LS
+    !$ser data PFR_LS=PFR_LS
+    !$ser data PFS_LS=PFS_LS
+    !$ser data PFG_LS=PFG_LS
+    !$ser data VFALL_ICE=VFALL_ICE
+    !$ser data VFALL_SNOW=VFALL_SNOW
+    !$ser data VFALL_GRAUPEL=VFALL_GRAUPEL
+    !$ser data VFALL_RAIN=VFALL_RAIN
+    !$ser data DQVDT_micro=DQVDT_micro
+    !$ser data DQIDT_micro=DQIDT_micro
+    !$ser data DQLDT_micro=DQLDT_micro
+    !$ser data DQADT_micro=DQADT_micro
+    !$ser data DQRDT_micro=DQRDT_micro
+    !$ser data DQSDT_micro=DQSDT_micro
+    !$ser data DQGDT_micro=DQGDT_micro
+    !$ser data DUDT_micro=DUDT_micro
+    !$ser data DVDT_micro=DVDT_micro
+    !$ser data DTDT_micro=DTDT_micro
 
     !$OMP parallel do default(none) &
     !$OMP shared(LM, JM, IM, Q, QLLS, QLCN, QILS, QICN, QRAIN, QSNOW, QGRAUPEL, &
@@ -1503,6 +1559,7 @@ subroutine GFDL_1M_Run (GC, IMPORT, EXPORT, CLOCK, RC)
 
         ! Run the driver
          if (GFDL_MP3) then
+         !$ser off
          call gfdl_mp_driver( &
                              ! Input water/cloud species and liquid+ice NACTL & NACTI (#/m^3)
                                RAD_QV, RAD_QL, RAD_QR, RAD_QI, RAD_QS, RAD_QG, RAD_CF, DBZ3D, NACTL, NACTI, &
@@ -1520,6 +1577,7 @@ subroutine GFDL_1M_Run (GC, IMPORT, EXPORT, CLOCK, RC)
                                REV_LS, RSU_LS, &
                              ! Output mass flux during sedimentation (Pa kg/kg)
                                PFL_LS(:,:,1:LM), PFR_LS(:,:,1:LM), PFI_LS(:,:,1:LM), PFS_LS(:,:,1:LM), PFG_LS(:,:,1:LM) )
+           !$ser on
            ! Convert evap/subl/cloud/precipitation flux exports from (mm/day) to (kg m-2 s-1)
            !$OMP parallel do default(none) &
            !$OMP shared(LM, JM, IM, REV_LS, RSU_LS, PFL_LS, PFI_LS, PFR_LS, PFS_LS, PFG_LS) &
