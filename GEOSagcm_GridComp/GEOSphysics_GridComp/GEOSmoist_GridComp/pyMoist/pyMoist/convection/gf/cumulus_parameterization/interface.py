@@ -55,11 +55,7 @@ class CumulusParameterizationInterface(NDSLRuntime):
             number_of_tracers = quantity_factory.sizer.data_dimensions.get(CONVECTION_TRACER_DIM)
         if config.USE_TRACER_TRANSP == 1 and number_of_tracers is None:
             raise ValueError("GF2020 tracer transport requires the number of chemistry tracers")
-        if number_of_tracers is not None and (
-            isinstance(number_of_tracers, bool)
-            or not isinstance(number_of_tracers, int)
-            or number_of_tracers < 0
-        ):
+        if number_of_tracers is not None and (isinstance(number_of_tracers, bool) or not isinstance(number_of_tracers, int) or number_of_tracers < 0):
             raise ValueError("number_of_tracers must be a nonnegative integer")
 
         existing_count = quantity_factory.sizer.data_dimensions.get(CONVECTION_TRACER_DIM)
@@ -67,10 +63,7 @@ class CumulusParameterizationInterface(NDSLRuntime):
             raise ValueError("Convection tracer count does not match number registered in the quantity factory")
 
         if number_of_tracers:
-            if (
-                DataDimensionsField.exists("FloatField_ConvectionTracers")
-                and DataDimensionsField.get("FloatField_ConvectionTracers").size(0) != number_of_tracers
-            ):
+            if DataDimensionsField.exists("FloatField_ConvectionTracers") and DataDimensionsField.get("FloatField_ConvectionTracers").size(0) != number_of_tracers:
                 raise ValueError("Convection tracer field type has a different registered size")
 
             if existing_count is None:
@@ -87,23 +80,13 @@ class CumulusParameterizationInterface(NDSLRuntime):
 
         # Allocate workspace.
         self._tracer_locals = (
-            CumulusParameterizationTracerLocals.make_locals(
-                quantity_factory, data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers}
-            )
-            if number_of_tracers
-            else None
+            CumulusParameterizationTracerLocals.make_locals(quantity_factory, data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers}) if number_of_tracers else None
         )
-        self._locals = CumulusParameterizationLocals.make_locals(
-            quantity_factory, data_dimensions={PLUME_DIM: NUMBER_OF_PLUMES}
-        )
+        self._locals = CumulusParameterizationLocals.make_locals(quantity_factory, data_dimensions={PLUME_DIM: NUMBER_OF_PLUMES})
 
-        self._preprocessing = CumulusParameterizationPreprocessing(
-            stencil_factory, quantity_factory, config, number_of_tracers
-        )
+        self._preprocessing = CumulusParameterizationPreprocessing(stencil_factory, quantity_factory, config, number_of_tracers)
         self._core = CumulusParameterizationCore(stencil_factory, quantity_factory, number_of_tracers)
-        self._postprocessing = CumulusParameterizationPostprocessing(
-            stencil_factory, quantity_factory, config, number_of_tracers, cumulus_parameterization_config
-        )
+        self._postprocessing = CumulusParameterizationPostprocessing(stencil_factory, quantity_factory, config, number_of_tracers, cumulus_parameterization_config)
 
     def __call__(
         self,
@@ -120,7 +103,9 @@ class CumulusParameterizationInterface(NDSLRuntime):
             convection_tracers: Host chemistry tracers, required for nonzero
                 tracer transport and matching the configured species count.
         """
-        if self._preprocessing(
+        # prepare for the GF cumulus parameterization core
+        # compute neessary state derived inputs, prefill GF workspace with initial values
+        self._preprocessing(
             tendencies_vapor=state.convection_state.deep_tendencies.vapor,
             tendencies_t=state.convection_state.deep_tendencies.t,
             tendencies_u=state.convection_state.deep_tendencies.u,
@@ -214,9 +199,16 @@ class CumulusParameterizationInterface(NDSLRuntime):
             local=self._locals,
             tracer_locals=self._tracer_locals,
             chemistry_tracers=convection_tracers.tracers if convection_tracers is not None else None,
-        ):
+        )
+
+        # prevent further calculations if GF has been called too early in SCM mode
+        if not self._preprocessing.single_column_stop:
+
             self._core(self._locals, self._tracer_locals)
-            
+
+            # handle output of the cumulus parameterization core
+            # feed output back to the overarching model state
+            # compute diagnostics
             self._postprocessing(
                 local=self._locals,
                 tracer_locals=self._tracer_locals,

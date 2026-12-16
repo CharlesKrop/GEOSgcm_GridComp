@@ -421,17 +421,40 @@ def _map_chemistry(
 
 
 def _load_environment(
-    t: FloatField, vapor: FloatField, current_vapor: FloatField, pressure: FloatField,
-    height: FloatField, topography: FloatFieldIJ, u: FloatField, v: FloatField,
-    mass: FloatField, omega: FloatField, buoyancy: FloatField,
-    advective_t: FloatField, forcing_vapor: FloatField,
-    ice: FloatField, liquid: FloatField, cloud_fraction: FloatField,
-    out_t: FloatField, out_vapor: FloatField, out_current_vapor: FloatField,
-    out_pressure: FloatField, out_height: FloatField, out_density: FloatField,
-    out_u: FloatField, out_v: FloatField, out_mass: FloatField, out_omega: FloatField,
-    out_buoyancy: FloatField, out_t_advected: FloatField, out_vapor_advected: FloatField,
-    out_tke: FloatField, out_precipitation: FloatField,
-    out_ice: FloatField, out_liquid: FloatField, out_cloud_fraction: FloatField,
+    t: FloatField,
+    vapor: FloatField,
+    current_vapor: FloatField,
+    pressure: FloatField,
+    height: FloatField,
+    topography: FloatFieldIJ,
+    u: FloatField,
+    v: FloatField,
+    mass: FloatField,
+    omega: FloatField,
+    buoyancy: FloatField,
+    advective_t: FloatField,
+    forcing_vapor: FloatField,
+    ice: FloatField,
+    liquid: FloatField,
+    cloud_fraction: FloatField,
+    out_t: FloatField,
+    out_vapor: FloatField,
+    out_current_vapor: FloatField,
+    out_pressure: FloatField,
+    out_height: FloatField,
+    out_density: FloatField,
+    out_u: FloatField,
+    out_v: FloatField,
+    out_mass: FloatField,
+    out_omega: FloatField,
+    out_buoyancy: FloatField,
+    out_t_advected: FloatField,
+    out_vapor_advected: FloatField,
+    out_tke: FloatField,
+    out_precipitation: FloatField,
+    out_ice: FloatField,
+    out_liquid: FloatField,
+    out_cloud_fraction: FloatField,
 ) -> None:
     """Load GF2020_DRV profiles on all but the topmost level.
 
@@ -499,13 +522,24 @@ def _load_environment(
 
 
 def _surface_scaling(
-    pressure: FloatFieldIJ, topography: FloatFieldIJ, pbl_level: IntFieldIJ,
-    t: FloatField, vapor: FloatField, height: FloatField,
-    heat_flux: FloatFieldIJ, moisture_flux: FloatFieldIJ,
-    out_pressure: FloatFieldIJ, out_topography: FloatFieldIJ,
-    pbl_height: FloatFieldIJ, sensible_flux: FloatFieldIJ, latent_flux: FloatFieldIJ,
-    velocity_scale: FloatFieldIJ, t_excess: FloatFieldIJ, vapor_excess: FloatFieldIJ,
-    vapor_fix: FloatFieldIJ, last_error: IntFieldIJ,
+    pressure: FloatFieldIJ,
+    topography: FloatFieldIJ,
+    pbl_level: IntFieldIJ,
+    t: FloatField,
+    vapor: FloatField,
+    height: FloatField,
+    heat_flux: FloatFieldIJ,
+    moisture_flux: FloatFieldIJ,
+    out_pressure: FloatFieldIJ,
+    out_topography: FloatFieldIJ,
+    pbl_height: FloatFieldIJ,
+    sensible_flux: FloatFieldIJ,
+    latent_flux: FloatFieldIJ,
+    velocity_scale: FloatFieldIJ,
+    t_excess: FloatFieldIJ,
+    vapor_excess: FloatFieldIJ,
+    vapor_fix: FloatFieldIJ,
+    last_error: IntFieldIJ,
 ) -> None:
     """Compute surface fluxes and boundary-layer trigger scales.
 
@@ -549,12 +583,12 @@ def _surface_scaling(
         t_excess = 0.0
         vapor_excess = 0.0
         if zws > TINY:
-            zws = 1.2 * zws ** 0.3333
+            zws = 1.2 * zws**0.3333
             t_excess = max(0.0, -1.5 * pahfs / (density * zws * 1004.64))
             vapor_excess = max(0.0, -1.5 * pqhfl / (density * zws))
         pgeoh = pbl_height * MAPL_GRAV
         zws = max(0.0, 0.001 - 1.5 * 0.41 * zkhvfl * pgeoh / pten)
-        velocity_scale = 1.2 * zws ** 0.3333
+        velocity_scale = 1.2 * zws**0.3333
         vapor_fix = 1.0
         last_error = -999
 
@@ -588,13 +622,12 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         """
         super().__init__(stencil_factory)
         self._locals = PrePlumeLocals.make_locals(quantity_factory)
-        self._tracer_transport = config.USE_TRACER_TRANSP == 1
-        self._apply_sub_mp = config.APPLY_SUB_MP == 1
+        self._config = config
         environment = config.GF_ENV_SETTING.rstrip()
         if environment not in ("CURRENT", "DYNAMICS"):
             raise ValueError(f"Unknown GF_ENV_SETTING: {config.GF_ENV_SETTING!r}")
-        self._dynamics = environment == "DYNAMICS"
         self._single_column = stencil_factory.grid_indexing.get_shape([I_DIM, J_DIM]) == (1, 1)
+        self.single_column_stop = False
 
         # Construct stencils.
         self._surface_inputs = stencil_factory.from_dims_halo(
@@ -620,7 +653,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             func=_environment,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
-                "DYNAMICS": self._dynamics,
+                "DYNAMICS": config.GF_ENV_SETTING.rstrip() == "DYNAMICS",
                 "CONVECTION_TRACER": config.CONVECTION_TRACER,
             },
         )
@@ -709,6 +742,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"TINY": Float(np.finfo(Float).tiny)},
         )
+
     def __call__(
         self,
         tendencies_vapor: Quantity,
@@ -804,8 +838,8 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         local: CumulusParameterizationLocals,
         tracer_locals: CumulusParameterizationTracerLocals | None,
         chemistry_tracers: Quantity | None,
-    ) -> bool:
-        """Prepare fields and report whether the plume loop should run.
+    ) -> None:
+        """Prepare fields and set the single-column stop flag.
 
         Field units and dimensions follow their host-state and GF workspace definitions.
 
@@ -911,12 +945,12 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             tracer_locals: Shared tracer workspace, if allocated.
             chemistry_tracers: Host tracer mixing ratios, required for nonzero tracer
                 transport; axes: i, j, k, species.
-
-        Returns:
-            Whether the plume loop should run for this domain.
         """
         locals = local
 
+        # Initialization
+
+        # Zero out standard outputs.
         for field in (
             tendencies_vapor,
             tendencies_t,
@@ -968,6 +1002,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         ):
             self._set_value_2d(field=field, value=Float(0.0))
 
+        # Zero out internal tracking arrays.
         self._zero_integer(field=locals.do_this_column)
         for field in (
             locals.error_code,
@@ -1007,6 +1042,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         ):
             self._zero_real_plumes_3d(field=field)
 
+        # Initialize the local plume tendency arrays.
         for field in (
             locals.plume_t_tendency,
             locals.plume_vapor_tendency,
@@ -1021,7 +1057,8 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         ):
             self._zero_real_plumes_3d(field=field)
 
-        if self._apply_sub_mp:
+        # Initialize subsidence microphysics arrays when enabled.
+        if self._config.APPLY_SUB_MP == 1:
             for field in (
                 locals.plume_subsidence_ice,
                 locals.plume_subsidence_liquid,
@@ -1029,6 +1066,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             ):
                 self._zero_real_plumes_3d(field=field)
 
+        # Zero aggregated feedback tendencies and precipitation fields.
         for field in (
             locals.source_t,
             locals.source_vapor,
@@ -1064,222 +1102,238 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         ):
             self._set_value_2d(field=field, value=Float(0.0))
 
+        # SCM exit check: leave the initialized outputs in place if two-meter
+        # temperature is unavailable for a single-column domain.
         t_2m_max = Float(surface_t_2m.view[:].max().item())
+        self.single_column_stop = False
         if self._single_column and t_2m_max < 1.0e-6:
-            return False
-        pbl_level = boundary_layer_boundary_layer_level_for_uw_shallow_conv
-        heat_flux = surface_sensible_heat_flux
-        diffusivity = atmos_scalar_diffusivity_interface
-        self._surface_inputs(
-            t=atmos_t,
-            vapor=mixing_ratio_vapor,
-            p_interface=atmos_p_interface,
-            t_2m=surface_t_2m,
-            land_fraction=surface_land_fraction,
-            area=gf_adjusted_area,
-            evaporation=surface_evaporation,
-            sensible_heat_flux=heat_flux,
-            surface_geopotential=surface_surface_geopotential_height,
-            pbl_level_host=pbl_level,
-            precipitable_water=closure_precipitable_water,
-            saturation_precipitable_water=closure_saturation_precipitable_water,
-            t_2m_max=t_2m_max,
-            aerosol_optical_thickness=locals.aerosol_optical_thickness,
-            surface_t=locals.surface_t,
-            surface_moisture_flux=locals.surface_moisture_flux,
-            surface_heat_flux=locals.surface_heat_flux,
-            topography=locals.topography,
-            ocean_fraction=locals.ocean_fraction,
-            grid_length=locals.grid_length,
-            pbl_level=locals.pbl_level,
-            column_saturation=locals.column_saturation,
-        )
-
-        if self._dynamics:
-            self._zero_surface_height(edge_height=locals.dynamics_edge_height)
-            self._dynamics_geometry(
-                p_interface=dynamics_input_p_interface,
-                t=dynamics_input_t,
-                vapor=dynamics_input_vapor,
-                p=locals.dynamics_p,
-                mass=locals.dynamics_mass,
-                layer_height=locals.dynamics_layer_height,
-                edge_height=locals.dynamics_edge_height,
-            )
-            t = dynamics_input_t
-            p = locals.dynamics_p
-            vapor = dynamics_input_vapor
-            u = dynamics_input_u
-            v = dynamics_input_v
-            p_interface = dynamics_input_p_interface
-            layer_height = locals.dynamics_layer_height
-            edge_height = locals.dynamics_edge_height
-            mass = locals.dynamics_mass
+            # stop and return to the caller, no further cumulus parameterization processing will occur
+            self.single_column_stop = True
         else:
-            t = atmos_t
-            p = gf_p
-            vapor = mixing_ratio_vapor
-            u = atmos_u
-            v = atmos_v
-            p_interface = atmos_p_interface
-            layer_height = gf_layer_height_above_surface
-            edge_height = gf_edge_height_above_surface
-            mass = gf_mass
+            # continue as usual
+            self.single_column_stop = False
 
-        self._surface_pressure(p_interface=p_interface, surface_pressure=locals.surface_pressure)
-        self._environment(
-            t=t,
-            p=p,
-            vapor=vapor,
-            u=u,
-            v=v,
-            omega=atmos_omega,
-            layer_height=layer_height,
-            edge_height=edge_height,
-            mass=mass,
-            diffusivity=diffusivity,
-            current_vapor=mixing_ratio_vapor,
-            activated_liquid=concentration_liquid,
-            large_scale_liquid=mixing_ratio_large_scale_liquid,
-            convective_liquid=mixing_ratio_convective_liquid,
-            large_scale_ice=mixing_ratio_large_scale_ice,
-            convective_ice=mixing_ratio_convective_ice,
-            large_scale_cloud_fraction=cloud_fraction_large_scale,
-            convective_cloud_fraction=cloud_fraction_convective,
-            convection_tracer=gf_convection_tracer,
-            w_deep=plume_w_subgrid_deep,
-            w_mid=plume_w_subgrid_mid,
-            w_shallow=plume_w_subgrid_shallow,
-            dt_dt_dynamics=forcing_dt_dt_dynamics,
-            vapor_dynamics=forcing_vapor_dynamics,
-            dt_dt_shortwave=forcing_dt_dt_shortwave,
-            dt_dt_longwave=forcing_dt_dt_longwave,
-            dt_dt_boundary_layer=forcing_dt_dt_boundary_layer,
-            vapor_boundary_layer=forcing_vapor_boundary_layer,
-            out_t=locals.t,
-            out_p=locals.p,
-            out_vapor=locals.vapor,
-            out_current_vapor=locals.current_vapor,
-            out_u=locals.u,
-            out_v=locals.v,
-            out_omega=locals.omega,
-            out_layer_height=locals.layer_height,
-            out_edge_height=locals.edge_height,
-            out_mass=locals.mass,
-            out_diffusivity=locals.diffusivity,
-            ccn=locals.ccn,
-            liquid=locals.liquid,
-            ice=locals.ice,
-            cloud_fraction=locals.cloud_fraction,
-            buoyancy_excess=locals.buoyancy_excess,
-            out_w_deep=locals.w_subgrid_deep,
-            out_w_mid=locals.w_subgrid_mid,
-            out_w_shallow=locals.w_subgrid_shallow,
-            grid_forcing_t=locals.grid_forcing_t,
-            grid_forcing_vapor=locals.grid_forcing_vapor,
-            advective_forcing_t=locals.advective_forcing_t,
-            subgrid_forcing_t=locals.subgrid_forcing_t,
-            subgrid_forcing_vapor=locals.subgrid_forcing_vapor,
-            dz=locals.dz,
-            air_density=locals.air_density,
-        )
+            # GEOS to GF data mapping
 
-        self._map_coordinates(
-            longitude=grid_data_longitude,
-            latitude=grid_data_latitude,
-            out_longitude=locals.plume_surface.longitude,
-            out_latitude=locals.plume_surface.latitude,
-        )
-        self._copy_2d(input=grid_data_convection_fraction, output=locals.convection_fraction)
-        self._copy_2d(input=grid_data_surface_type, output=locals.surface_type)
-        self._copy_2d(input=gf_stochastic_multiplier, output=locals.stochastic_multiplier)
+            # Map 2D surface inputs and the PBL index. Use the lowest-layer
+            # temperature if two-meter temperature is unavailable; initialize
+            # column saturation when the convection tracer is enabled.
+            # An unset PBL index maps to the bottom level without a flipped-index access.
+            self._surface_inputs(
+                t=atmos_t,
+                vapor=mixing_ratio_vapor,
+                p_interface=atmos_p_interface,
+                t_2m=surface_t_2m,
+                land_fraction=surface_land_fraction,
+                area=gf_adjusted_area,
+                evaporation=surface_evaporation,
+                sensible_heat_flux=surface_sensible_heat_flux,
+                surface_geopotential=surface_surface_geopotential_height,
+                pbl_level_host=boundary_layer_boundary_layer_level_for_uw_shallow_conv,
+                precipitable_water=closure_precipitable_water,
+                saturation_precipitable_water=closure_saturation_precipitable_water,
+                t_2m_max=t_2m_max,
+                aerosol_optical_thickness=locals.aerosol_optical_thickness,
+                surface_t=locals.surface_t,
+                surface_moisture_flux=locals.surface_moisture_flux,
+                surface_heat_flux=locals.surface_heat_flux,
+                topography=locals.topography,
+                ocean_fraction=locals.ocean_fraction,
+                grid_length=locals.grid_length,
+                pbl_level=locals.pbl_level,
+                column_saturation=locals.column_saturation,
+            )
 
-        self._prepare_plume(locals)
+            # Environmental state settings (current vs. dynamics forcing).
+            # Reconstruct pressure, mass, and heights for the dynamics state.
+            if self._config.GF_ENV_SETTING.rstrip() == "DYNAMICS":
+                self._zero_surface_height(edge_height=locals.dynamics_edge_height)
+                self._dynamics_geometry(
+                    p_interface=dynamics_input_p_interface,
+                    t=dynamics_input_t,
+                    vapor=dynamics_input_vapor,
+                    p=locals.dynamics_p,
+                    mass=locals.dynamics_mass,
+                    layer_height=locals.dynamics_layer_height,
+                    edge_height=locals.dynamics_edge_height,
+                )
+                t = dynamics_input_t
+                p = locals.dynamics_p
+                vapor = dynamics_input_vapor
+                u = dynamics_input_u
+                v = dynamics_input_v
+                p_interface = dynamics_input_p_interface
+                layer_height = locals.dynamics_layer_height
+                edge_height = locals.dynamics_edge_height
+                mass = locals.dynamics_mass
+            else:
+                t = atmos_t
+                p = gf_p
+                vapor = mixing_ratio_vapor
+                u = atmos_u
+                v = atmos_v
+                p_interface = atmos_p_interface
+                layer_height = gf_layer_height_above_surface
+                edge_height = gf_edge_height_above_surface
+                mass = gf_mass
 
-        if tracer_locals is not None and self._zero_chemistry is not None:
-            self._zero_chemistry(field=tracer_locals.source)
-            if self._tracer_transport:
-                for field in (
-                    tracer_locals.tendency_shallow,
-                    tracer_locals.tendency_mid,
-                    tracer_locals.tendency_deep,
-                ):
-                    self._zero_chemistry(field=field)
-                if self._map_chemistry is not None:
-                    self._map_chemistry(
-                        tracers=cast(Quantity, chemistry_tracers),
-                        chemistry=tracer_locals.chemistry,
-                    )
+            # Set up 3D arrays, including liquid CCN via cbf, and reverse the host
+            # vertical order. Transfer sub-grid vertical velocity and initialize
+            # the convection tracer (cold pool memory).
+            self._surface_pressure(p_interface=p_interface, surface_pressure=locals.surface_pressure)
+            self._environment(
+                t=t,
+                p=p,
+                vapor=vapor,
+                u=u,
+                v=v,
+                omega=atmos_omega,
+                layer_height=layer_height,
+                edge_height=edge_height,
+                mass=mass,
+                diffusivity=atmos_scalar_diffusivity_interface,
+                current_vapor=mixing_ratio_vapor,
+                activated_liquid=concentration_liquid,
+                large_scale_liquid=mixing_ratio_large_scale_liquid,
+                convective_liquid=mixing_ratio_convective_liquid,
+                large_scale_ice=mixing_ratio_large_scale_ice,
+                convective_ice=mixing_ratio_convective_ice,
+                large_scale_cloud_fraction=cloud_fraction_large_scale,
+                convective_cloud_fraction=cloud_fraction_convective,
+                convection_tracer=gf_convection_tracer,
+                w_deep=plume_w_subgrid_deep,
+                w_mid=plume_w_subgrid_mid,
+                w_shallow=plume_w_subgrid_shallow,
+                dt_dt_dynamics=forcing_dt_dt_dynamics,
+                vapor_dynamics=forcing_vapor_dynamics,
+                dt_dt_shortwave=forcing_dt_dt_shortwave,
+                dt_dt_longwave=forcing_dt_dt_longwave,
+                dt_dt_boundary_layer=forcing_dt_dt_boundary_layer,
+                vapor_boundary_layer=forcing_vapor_boundary_layer,
+                out_t=locals.t,
+                out_p=locals.p,
+                out_vapor=locals.vapor,
+                out_current_vapor=locals.current_vapor,
+                out_u=locals.u,
+                out_v=locals.v,
+                out_omega=locals.omega,
+                out_layer_height=locals.layer_height,
+                out_edge_height=locals.edge_height,
+                out_mass=locals.mass,
+                out_diffusivity=locals.diffusivity,
+                ccn=locals.ccn,
+                liquid=locals.liquid,
+                ice=locals.ice,
+                cloud_fraction=locals.cloud_fraction,
+                buoyancy_excess=locals.buoyancy_excess,
+                out_w_deep=locals.w_subgrid_deep,
+                out_w_mid=locals.w_subgrid_mid,
+                out_w_shallow=locals.w_subgrid_shallow,
+                grid_forcing_t=locals.grid_forcing_t,
+                grid_forcing_vapor=locals.grid_forcing_vapor,
+                advective_forcing_t=locals.advective_forcing_t,
+                subgrid_forcing_t=locals.subgrid_forcing_t,
+                subgrid_forcing_vapor=locals.subgrid_forcing_vapor,
+                dz=locals.dz,
+                air_density=locals.air_density,
+            )
 
-        return True
+            # Surface / map projections: convert longitude and latitude to degrees.
+            self._map_coordinates(
+                longitude=grid_data_longitude,
+                latitude=grid_data_latitude,
+                out_longitude=locals.plume_surface.longitude,
+                out_latitude=locals.plume_surface.latitude,
+            )
+            self._copy_2d(input=grid_data_convection_fraction, output=locals.convection_fraction)
+            self._copy_2d(input=grid_data_surface_type, output=locals.surface_type)
+            self._copy_2d(input=gf_stochastic_multiplier, output=locals.stochastic_multiplier)
 
-    def _prepare_plume(self, local: CumulusParameterizationLocals) -> None:
-        """Prepare local input profiles and column quantities for plume iteration.
+            # GF2020 driver setup: initialize local slices, load vertical profiles,
+            # and compute boundary-layer scaling and surface forcing.
+            # The moisture advection trigger (ADV_TRIGGER == 2) is not implemented.
+            environment = local.plume_environment
+            surface = local.plume_surface
+            feedback = local.feedback
 
-        Args:
-            local: Interface-owned input and output workspace.
-        """
-        environment = local.plume_environment
-        surface = local.plume_surface
-        feedback = local.feedback
+            # Initialize local slice arrays.
+            for field in (environment.omega, feedback.vapor_tendency, environment.temperature_perturbation):
+                self._zero_3d(field=field, value=Float(0.0))
 
-        for field in (environment.omega, feedback.vapor_tendency, environment.temperature_perturbation):
-            self._zero_3d(field=field, value=Float(0.0))
+            # Vertical array loading, including resolved microphysics when enabled.
+            self._load_environment(
+                t=local.t,
+                vapor=local.vapor,
+                current_vapor=local.current_vapor,
+                pressure=local.p,
+                height=local.layer_height,
+                topography=local.topography,
+                u=local.u,
+                v=local.v,
+                mass=local.mass,
+                omega=local.omega,
+                buoyancy=local.buoyancy_excess,
+                advective_t=local.advective_forcing_t,
+                forcing_vapor=local.grid_forcing_vapor,
+                ice=local.ice,
+                liquid=local.liquid,
+                cloud_fraction=local.cloud_fraction,
+                out_t=environment.t,
+                out_vapor=environment.vapor,
+                out_current_vapor=environment.current_vapor,
+                out_pressure=environment.pressure,
+                out_height=environment.height,
+                out_density=environment.density,
+                out_u=environment.u,
+                out_v=environment.v,
+                out_mass=environment.mass,
+                out_omega=environment.omega,
+                out_buoyancy=environment.buoyancy,
+                out_t_advected=environment.t_advected,
+                out_vapor_advected=environment.vapor_advected,
+                out_tke=self._locals.tke,
+                out_precipitation=self._locals.precipitation_mixing_ratio,
+                out_ice=environment.ice,
+                out_liquid=environment.liquid,
+                out_cloud_fraction=environment.cloud_fraction,
+            )
 
-        self._load_environment(
-            t=local.t,
-            vapor=local.vapor,
-            current_vapor=local.current_vapor,
-            pressure=local.p,
-            height=local.layer_height,
-            topography=local.topography,
-            u=local.u,
-            v=local.v,
-            mass=local.mass,
-            omega=local.omega,
-            buoyancy=local.buoyancy_excess,
-            advective_t=local.advective_forcing_t,
-            forcing_vapor=local.grid_forcing_vapor,
-            ice=local.ice,
-            liquid=local.liquid,
-            cloud_fraction=local.cloud_fraction,
-            out_t=environment.t,
-            out_vapor=environment.vapor,
-            out_current_vapor=environment.current_vapor,
-            out_pressure=environment.pressure,
-            out_height=environment.height,
-            out_density=environment.density,
-            out_u=environment.u,
-            out_v=environment.v,
-            out_mass=environment.mass,
-            out_omega=environment.omega,
-            out_buoyancy=environment.buoyancy,
-            out_t_advected=environment.t_advected,
-            out_vapor_advected=environment.vapor_advected,
-            out_tke=self._locals.tke,
-            out_precipitation=self._locals.precipitation_mixing_ratio,
-            out_ice=environment.ice,
-            out_liquid=environment.liquid,
-            out_cloud_fraction=environment.cloud_fraction,
-        )
+            # Boundary layer scaling and surface forcing. Recompute the velocity
+            # scale for shallow closure (Grant 2001) over the true PBL depth.
+            self._surface_scaling(
+                pressure=local.surface_pressure,
+                topography=local.topography,
+                pbl_level=local.pbl_level,
+                t=environment.t,
+                vapor=environment.vapor,
+                height=environment.height,
+                heat_flux=local.surface_heat_flux,
+                moisture_flux=local.surface_moisture_flux,
+                out_pressure=surface.pressure,
+                out_topography=surface.topography,
+                pbl_height=self._locals.pbl_height,
+                sensible_flux=surface.sensible_heat_flux,
+                latent_flux=surface.latent_heat_flux,
+                velocity_scale=surface.velocity_scale,
+                t_excess=surface.t_excess,
+                vapor_excess=surface.vapor_excess,
+                vapor_fix=feedback.vapor_fix,
+                last_error=surface.last_error,
+            )
 
-        self._surface_scaling(
-            pressure=local.surface_pressure,
-            topography=local.topography,
-            pbl_level=local.pbl_level,
-            t=environment.t,
-            vapor=environment.vapor,
-            height=environment.height,
-            heat_flux=local.surface_heat_flux,
-            moisture_flux=local.surface_moisture_flux,
-            out_pressure=surface.pressure,
-            out_topography=surface.topography,
-            pbl_height=self._locals.pbl_height,
-            sensible_flux=surface.sensible_heat_flux,
-            latent_flux=surface.latent_heat_flux,
-            velocity_scale=surface.velocity_scale,
-            t_excess=surface.t_excess,
-            vapor_excess=surface.vapor_excess,
-            vapor_fix=feedback.vapor_fix,
-            last_error=surface.last_error,
-        )
+            # Initialize tracer feedback and, when transport is enabled, load
+            # host tracers in GF vertical order with the minimum tracer bound.
+            if tracer_locals is not None and self._zero_chemistry is not None:
+                self._zero_chemistry(field=tracer_locals.source)
+                if self._config.USE_TRACER_TRANSP == 1:
+                    for field in (
+                        tracer_locals.tendency_shallow,
+                        tracer_locals.tendency_mid,
+                        tracer_locals.tendency_deep,
+                    ):
+                        self._zero_chemistry(field=field)
+                    if self._map_chemistry is not None:
+                        self._map_chemistry(
+                            tracers=cast(Quantity, chemistry_tracers),
+                            chemistry=tracer_locals.chemistry,
+                        )
