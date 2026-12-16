@@ -28,7 +28,7 @@ class CumulusParameterizationConfig:
     MELT_GLAC: Bool = Bool(False)
     """Enable ice-phase melting."""
     FEED_3DMODEL: Bool = Bool(True)
-    """Send convective tendencies back to the host model."""
+    """Enable precipitation, tracer, and plume feedback to the host model."""
     LIQ_ICE_NUMBER_CONC: Int = Int(0)
     """Cloud liquid and ice number concentration option."""
     AEROEVAP: Int = Int(1)
@@ -54,8 +54,8 @@ class CumulusParameterizationConfig:
 def check_config(config: CumulusParameterizationConfig) -> None:
     """Reject unsupported scheme-level options.
 
-    The plume core and post-plume feedback are incomplete for all
-    configurations, including the default settings.
+    The plume core is incomplete for all configurations, including the
+    default settings.
 
     Args:
         config: Cumulus parameterization controls.
@@ -69,7 +69,6 @@ def check_config(config: CumulusParameterizationConfig) -> None:
         ("FIRST_GUESS_W", config.FIRST_GUESS_W, False),
         ("COUPL_MPHYSICS", config.COUPL_MPHYSICS, True),
         ("MELT_GLAC", config.MELT_GLAC, False),
-        ("FEED_3DMODEL", config.FEED_3DMODEL, True),
         ("LIQ_ICE_NUMBER_CONC", config.LIQ_ICE_NUMBER_CONC, 0),
         ("AEROEVAP", config.AEROEVAP, 1),
         ("USE_LCL", config.USE_LCL, False),

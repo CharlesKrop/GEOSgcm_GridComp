@@ -79,6 +79,9 @@ class CumulusParameterizationLocals(LocalState):
     Three-dimensional driver inputs use bottom-to-top vertical indexing.
     ``dz`` and ``air_density`` retain the host's top-to-bottom indexing.
     The plume data dimension follows Fortran's deep, shallow, mid order.
+    Cloud-top levels are zero-based in the bottom-to-top driver grid. The
+    plume loop accumulates ``precipitation_rate`` and leaves its shared
+    evaporation and precipitation-flux profiles in the corresponding locals.
     """
 
     plume_surface: PlumeSurfaceLocals

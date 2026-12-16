@@ -101,7 +101,9 @@ class CumulusParameterizationInterface(NDSLRuntime):
             stencil_factory, quantity_factory, config, number_of_tracers
         )
         self._core = CumulusParameterizationCore(stencil_factory, quantity_factory, number_of_tracers)
-        self._postprocessing = CumulusParameterizationPostprocessing(stencil_factory, quantity_factory)
+        self._postprocessing = CumulusParameterizationPostprocessing(
+            stencil_factory, quantity_factory, config, number_of_tracers, cumulus_parameterization_config
+        )
 
     def __call__(
         self,
@@ -214,4 +216,61 @@ class CumulusParameterizationInterface(NDSLRuntime):
             chemistry_tracers=convection_tracers.tracers if convection_tracers is not None else None,
         ):
             self._core(self._locals, self._tracer_locals)
-            self._postprocessing(self._locals)
+            
+            self._postprocessing(
+                local=self._locals,
+                tracer_locals=self._tracer_locals,
+                chemistry_tracers=convection_tracers.tracers if convection_tracers is not None else None,
+                surface_rate=state.convection_state.deep_precipitation.surface_rate,
+                evaporation_sublimation=gf_locals.evaporation_sublimation,
+                precipitation_flux=gf_locals.precipitation_flux,
+                tendency_t=state.convection_state.deep_tendencies.t,
+                tendency_vapor=state.convection_state.deep_tendencies.vapor,
+                tendency_u=state.convection_state.deep_tendencies.u,
+                tendency_v=state.convection_state.deep_tendencies.v,
+                tendency_liquid_number=state.convection_state.deep_tendencies.droplet_number,
+                tendency_ice_number=state.convection_state.deep_tendencies.ice_number,
+                tendency_liquid=state.convection_state.deep_tendencies.liquid,
+                tendency_ice=state.convection_state.deep_tendencies.ice,
+                work_function_2=state.convection_state.gf_state.closure.work_function_2,
+                work_function_3=state.convection_state.gf_state.closure.work_function_3,
+                work_function_0=state.convection_state.gf_state.closure.work_function_0,
+                work_function_1=state.convection_state.gf_state.closure.work_function_1,
+                work_function_boundary_layer=state.convection_state.gf_state.closure.work_function_boundary_layer,
+                work_function_inhibition=state.convection_state.gf_state.closure.work_function_inhibition,
+                timescale_boundary_layer=state.convection_state.gf_state.closure.timescale_boundary_layer,
+                timescale_deep=state.convection_state.gf_state.closure.timescale_deep,
+                timescale_mid=state.convection_state.gf_state.closure.timescale_mid,
+                lightning_density=state.convection_state.gf_state.closure.lightning_density,
+                top_deep=state.convection_state.gf_state.plume.p_cloud_top_deep,
+                top_shallow=state.convection_state.gf_state.plume.p_cloud_top_shallow,
+                top_mid=state.convection_state.gf_state.plume.p_cloud_top_mid,
+                base_deep=state.convection_state.gf_state.plume.cloud_base_mass_flux_deep,
+                base_shallow=state.convection_state.gf_state.plume.cloud_base_mass_flux_shallow,
+                base_mid=state.convection_state.gf_state.plume.cloud_base_mass_flux_mid,
+                sigma_deep=state.convection_state.gf_state.plume.sigma_deep,
+                sigma_mid=state.convection_state.gf_state.plume.sigma_mid,
+                code_deep=state.convection_state.gf_state.plume.convection_code_deep,
+                code_shallow=state.convection_state.gf_state.plume.convection_code_shallow,
+                code_mid=state.convection_state.gf_state.plume.convection_code_mid,
+                w_deep=state.convection_state.gf_state.plume.w_subgrid_deep,
+                w_shallow=state.convection_state.gf_state.plume.w_subgrid_shallow,
+                w_mid=state.convection_state.gf_state.plume.w_subgrid_mid,
+                entrainment_deep=state.convection_state.gf_state.plume.entrainment_deep,
+                entrainment_shallow=state.convection_state.gf_state.plume.entrainment_shallow,
+                entrainment_mid=state.convection_state.gf_state.plume.entrainment_mid,
+                updraft_deep=state.convection_state.gf_state.plume.updraft_mass_flux_deep,
+                updraft_shallow=state.convection_state.gf_state.plume.updraft_mass_flux_shallow,
+                updraft_mid=state.convection_state.gf_state.plume.updraft_mass_flux_mid,
+                downdraft_deep=state.convection_state.gf_state.plume.downdraft_mass_flux_deep,
+                condensate_source=state.convection_state.deep_cloud.condensate_source,
+                detrained_mass_flux=state.convection_state.deep_cloud.detrained_mass_flux,
+                base_mass_flux=state.convection_state.deep_cloud.cloud_base_mass_flux,
+                total_mass_flux=state.convection_state.deep_cloud.updraft_mass_flux,
+                total_water_flux=state.convection_state.deep_cloud.total_water_flux,
+                entrainment_parameter=state.convection_state.gf_state.plume.entrainment_parameter,
+                omega_updraft=state.convection_state.deep_cloud.omega_updraft,
+                condensate=state.convection_state.deep_cloud.condensate,
+                precipitation_generated=state.convection_state.deep_cloud.precipitation_generated,
+                updraft_fraction=state.convection_state.deep_cloud.updraft_fraction,
+            )
