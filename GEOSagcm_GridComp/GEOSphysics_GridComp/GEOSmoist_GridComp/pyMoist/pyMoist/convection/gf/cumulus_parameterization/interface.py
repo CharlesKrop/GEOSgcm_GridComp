@@ -7,7 +7,7 @@ from ndsl.quantity.data_dimensions_field import DataDimensionsField
 
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig, check_config
-from pyMoist.convection.gf.cumulus_parameterization.driver.core import CumulusParameterizationCore
+from pyMoist.convection.gf.cumulus_parameterization.core import CumulusParameterizationCore
 from pyMoist.convection.gf.cumulus_parameterization.locals import (
     NUMBER_OF_PLUMES,
     PLUME_DIM,
