@@ -1,4 +1,4 @@
-from ndsl import Local, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
+from ndsl import Local, NDSLRuntime, Quantity, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM
 from ndsl.dsl.gt4py import FORWARD, K, PARALLEL, computation, floor, interval, sqrt
 from ndsl.dsl.typing import FloatField, FloatFieldIJ
@@ -210,7 +210,6 @@ class GFPreprocessing(NDSLRuntime):
     def __init__(
         self,
         stencil_factory: StencilFactory,
-        quantity_factory: QuantityFactory,
         config: GFConfig,
         saturation_tables: SaturationVaporPressureTable,
     ) -> None:
@@ -218,7 +217,6 @@ class GFPreprocessing(NDSLRuntime):
 
         Args:
             stencil_factory: Factory used to compile NDSL stencils.
-            quantity_factory: Factory providing the vertical domain size.
             config: GF interface configuration.
             saturation_tables: Saturation vapor pressure lookup tables.
         """
@@ -238,7 +236,6 @@ class GFPreprocessing(NDSLRuntime):
         self._derive_state = stencil_factory.from_dims_halo(
             func=_derive_state,
             compute_dims=[I_DIM, J_DIM, K_INTERFACE_DIM],
-            externals={"k_end": quantity_factory.sizer.nz},
         )
         self._compute_vertical_velocity = stencil_factory.from_dims_halo(
             func=_compute_vertical_velocity,
@@ -252,7 +249,6 @@ class GFPreprocessing(NDSLRuntime):
             func=_compute_stochastic_multiplier,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
-                "k_end": quantity_factory.sizer.nz - 1,
                 "STOCHASTIC_CNV": config.STOCHASTIC_CNV,
                 "STOCH_TOP": config.STOCH_TOP,
                 "STOCH_BOT": config.STOCH_BOT,

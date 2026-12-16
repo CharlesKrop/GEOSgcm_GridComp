@@ -1,0 +1,217 @@
+from typing import TYPE_CHECKING
+
+from ndsl import NDSLRuntime, QuantityFactory, State, StencilFactory
+from ndsl.dsl.gt4py import IJK
+from ndsl.dsl.typing import Float
+from ndsl.quantity.data_dimensions_field import DataDimensionsField
+
+from pyMoist.convection.gf.config import GFConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig, check_config
+from pyMoist.convection.gf.cumulus_parameterization.driver.core import CumulusParameterizationCore
+from pyMoist.convection.gf.cumulus_parameterization.locals import (
+    NUMBER_OF_PLUMES,
+    PLUME_DIM,
+    CumulusParameterizationLocals,
+    CumulusParameterizationTracerLocals,
+)
+from pyMoist.convection.gf.cumulus_parameterization.postprocessing import CumulusParameterizationPostprocessing
+from pyMoist.convection.gf.cumulus_parameterization.preprocessing import CumulusParameterizationPreprocessing
+from pyMoist.convection.gf.locals import GFLocals
+from pyMoist.convection_tracers import CONVECTION_TRACER_DIM, ConvectionTracers, FloatField_ConvectionTracers
+
+if TYPE_CHECKING:
+    from pyMoist.state import PhysicsState
+else:
+    PhysicsState = State
+
+
+class CumulusParameterizationInterface(NDSLRuntime):
+    """Coordinate pre-plume preparation, the plume loop, and feedback."""
+
+    def __init__(
+        self,
+        stencil_factory: StencilFactory,
+        quantity_factory: QuantityFactory,
+        config: GFConfig,
+        number_of_tracers: int | None = None,
+        cumulus_parameterization_config: CumulusParameterizationConfig | None = None,
+    ) -> None:
+        """Initialize the GF2020 phases and their shared workspaces.
+
+        Args:
+            stencil_factory: Factory used to compile stencils.
+            quantity_factory: Factory used to allocate shared workspace.
+            config: GF interface configuration.
+            number_of_tracers: Chemistry species count, or None if not yet supplied.
+            cumulus_parameterization_config: Scheme controls, or None to use Fortran defaults.
+        """
+        super().__init__(stencil_factory)
+
+        if cumulus_parameterization_config is None:
+            cumulus_parameterization_config = CumulusParameterizationConfig()
+        check_config(cumulus_parameterization_config)
+
+        if number_of_tracers is None:
+            number_of_tracers = quantity_factory.sizer.data_dimensions.get(CONVECTION_TRACER_DIM)
+        if config.USE_TRACER_TRANSP == 1 and number_of_tracers is None:
+            raise ValueError("GF2020 tracer transport requires the number of chemistry tracers")
+        if number_of_tracers is not None and (
+            isinstance(number_of_tracers, bool)
+            or not isinstance(number_of_tracers, int)
+            or number_of_tracers < 0
+        ):
+            raise ValueError("number_of_tracers must be a nonnegative integer")
+
+        existing_count = quantity_factory.sizer.data_dimensions.get(CONVECTION_TRACER_DIM)
+        if number_of_tracers is not None and existing_count is not None and existing_count != number_of_tracers:
+            raise ValueError("Convection tracer count does not match number registered in the quantity factory")
+
+        if number_of_tracers:
+            if (
+                DataDimensionsField.exists("FloatField_ConvectionTracers")
+                and DataDimensionsField.get("FloatField_ConvectionTracers").size(0) != number_of_tracers
+            ):
+                raise ValueError("Convection tracer field type has a different registered size")
+
+            if existing_count is None:
+                quantity_factory.add_data_dimensions({CONVECTION_TRACER_DIM: number_of_tracers})
+
+            if not DataDimensionsField.exists("FloatField_ConvectionTracers"):
+                DataDimensionsField.register(
+                    FloatField_ConvectionTracers,
+                    quantity_factory,
+                    data_dimensions_names=[CONVECTION_TRACER_DIM],
+                    axes=IJK,
+                    dtype=Float,
+                )
+
+        # Allocate workspace.
+        self._tracer_locals = (
+            CumulusParameterizationTracerLocals.make_locals(
+                quantity_factory, data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers}
+            )
+            if number_of_tracers
+            else None
+        )
+        self._locals = CumulusParameterizationLocals.make_locals(
+            quantity_factory, data_dimensions={PLUME_DIM: NUMBER_OF_PLUMES}
+        )
+
+        self._preprocessing = CumulusParameterizationPreprocessing(
+            stencil_factory, quantity_factory, config, number_of_tracers
+        )
+        self._core = CumulusParameterizationCore(stencil_factory, quantity_factory, number_of_tracers)
+        self._postprocessing = CumulusParameterizationPostprocessing(stencil_factory, quantity_factory)
+
+    def __call__(
+        self,
+        state: PhysicsState,
+        gf_locals: GFLocals,
+        convection_tracers: ConvectionTracers | None = None,
+    ) -> None:
+        """Run the GF2020 phases using host fields and interface-owned workspace.
+
+        Args:
+            state: Host inputs and outputs. Boundary-layer level, sensible heat
+                flux, and scalar diffusivity must be present.
+            gf_locals: Workspace prepared by the outer GF interface.
+            convection_tracers: Host chemistry tracers, required for nonzero
+                tracer transport and matching the configured species count.
+        """
+        if self._preprocessing(
+            tendencies_vapor=state.convection_state.deep_tendencies.vapor,
+            tendencies_t=state.convection_state.deep_tendencies.t,
+            tendencies_u=state.convection_state.deep_tendencies.u,
+            tendencies_v=state.convection_state.deep_tendencies.v,
+            tendencies_liquid=state.convection_state.deep_tendencies.liquid,
+            tendencies_ice=state.convection_state.deep_tendencies.ice,
+            tendencies_droplet_number=state.convection_state.deep_tendencies.droplet_number,
+            tendencies_ice_number=state.convection_state.deep_tendencies.ice_number,
+            cloud_cloud_base_mass_flux=state.convection_state.deep_cloud.cloud_base_mass_flux,
+            cloud_precipitation_generated=state.convection_state.deep_cloud.precipitation_generated,
+            cloud_detrained_mass_flux=state.convection_state.deep_cloud.detrained_mass_flux,
+            cloud_condensate_source=state.convection_state.deep_cloud.condensate_source,
+            cloud_updraft_fraction=state.convection_state.deep_cloud.updraft_fraction,
+            cloud_omega_updraft=state.convection_state.deep_cloud.omega_updraft,
+            cloud_condensate=state.convection_state.deep_cloud.condensate,
+            plume_entrainment_parameter=state.convection_state.gf_state.plume.entrainment_parameter,
+            plume_updraft_mass_flux_deep=state.convection_state.gf_state.plume.updraft_mass_flux_deep,
+            plume_updraft_mass_flux_mid=state.convection_state.gf_state.plume.updraft_mass_flux_mid,
+            plume_updraft_mass_flux_shallow=state.convection_state.gf_state.plume.updraft_mass_flux_shallow,
+            plume_downdraft_mass_flux_deep=state.convection_state.gf_state.plume.downdraft_mass_flux_deep,
+            gf_evaporation_sublimation=gf_locals.evaporation_sublimation,
+            cloud_total_water_flux=state.convection_state.deep_cloud.total_water_flux,
+            cloud_updraft_mass_flux=state.convection_state.deep_cloud.updraft_mass_flux,
+            gf_precipitation_flux=gf_locals.precipitation_flux,
+            precipitation_surface_rate=state.convection_state.deep_precipitation.surface_rate,
+            closure_lightning_density=state.convection_state.gf_state.closure.lightning_density,
+            plume_sigma_deep=state.convection_state.gf_state.plume.sigma_deep,
+            plume_sigma_mid=state.convection_state.gf_state.plume.sigma_mid,
+            plume_cloud_base_mass_flux_deep=state.convection_state.gf_state.plume.cloud_base_mass_flux_deep,
+            plume_cloud_base_mass_flux_mid=state.convection_state.gf_state.plume.cloud_base_mass_flux_mid,
+            plume_cloud_base_mass_flux_shallow=state.convection_state.gf_state.plume.cloud_base_mass_flux_shallow,
+            plume_convection_code_deep=state.convection_state.gf_state.plume.convection_code_deep,
+            plume_convection_code_mid=state.convection_state.gf_state.plume.convection_code_mid,
+            plume_convection_code_shallow=state.convection_state.gf_state.plume.convection_code_shallow,
+            closure_work_function_0=state.convection_state.gf_state.closure.work_function_0,
+            closure_work_function_1=state.convection_state.gf_state.closure.work_function_1,
+            closure_work_function_2=state.convection_state.gf_state.closure.work_function_2,
+            closure_work_function_3=state.convection_state.gf_state.closure.work_function_3,
+            closure_work_function_boundary_layer=state.convection_state.gf_state.closure.work_function_boundary_layer,
+            closure_work_function_inhibition=state.convection_state.gf_state.closure.work_function_inhibition,
+            closure_timescale_boundary_layer=state.convection_state.gf_state.closure.timescale_boundary_layer,
+            closure_timescale_deep=state.convection_state.gf_state.closure.timescale_deep,
+            closure_timescale_mid=state.convection_state.gf_state.closure.timescale_mid,
+            surface_t_2m=state.surface.t_2m,
+            boundary_layer_boundary_layer_level_for_uw_shallow_conv=state.boundary_layer.boundary_layer_level_for_uw_shallow_conv,
+            surface_sensible_heat_flux=state.surface.sensible_heat_flux,
+            atmos_scalar_diffusivity_interface=state.atmos.scalar_diffusivity_interface,
+            atmos_t=state.atmos.t,
+            mixing_ratio_vapor=state.mixing_ratio.vapor,
+            atmos_p_interface=state.atmos.p_interface,
+            surface_land_fraction=state.surface.land_fraction,
+            gf_adjusted_area=gf_locals.adjusted_area,
+            surface_evaporation=state.surface.evaporation,
+            surface_surface_geopotential_height=state.surface.surface_geopotential_height,
+            closure_precipitable_water=state.convection_state.gf_state.closure.precipitable_water,
+            closure_saturation_precipitable_water=state.convection_state.gf_state.closure.saturation_precipitable_water,
+            dynamics_input_p_interface=state.dynamics_input.p_interface,
+            dynamics_input_t=state.dynamics_input.t,
+            dynamics_input_vapor=state.dynamics_input.vapor,
+            dynamics_input_u=state.dynamics_input.u,
+            dynamics_input_v=state.dynamics_input.v,
+            gf_p=gf_locals.p,
+            atmos_u=state.atmos.u,
+            atmos_v=state.atmos.v,
+            gf_layer_height_above_surface=gf_locals.layer_height_above_surface,
+            gf_edge_height_above_surface=gf_locals.edge_height_above_surface,
+            gf_mass=gf_locals.mass,
+            atmos_omega=state.atmos.omega,
+            concentration_liquid=state.concentration.liquid,
+            mixing_ratio_large_scale_liquid=state.mixing_ratio.large_scale_liquid,
+            mixing_ratio_convective_liquid=state.mixing_ratio.convective_liquid,
+            mixing_ratio_large_scale_ice=state.mixing_ratio.large_scale_ice,
+            mixing_ratio_convective_ice=state.mixing_ratio.convective_ice,
+            cloud_fraction_large_scale=state.cloud_fraction.large_scale,
+            cloud_fraction_convective=state.cloud_fraction.convective,
+            gf_convection_tracer=state.convection_state.gf_state.convection_tracer,
+            plume_w_subgrid_deep=state.convection_state.gf_state.plume.w_subgrid_deep,
+            plume_w_subgrid_mid=state.convection_state.gf_state.plume.w_subgrid_mid,
+            plume_w_subgrid_shallow=state.convection_state.gf_state.plume.w_subgrid_shallow,
+            forcing_dt_dt_dynamics=state.forcing.dt_dt_dynamics,
+            forcing_vapor_dynamics=state.forcing.vapor_dynamics,
+            forcing_dt_dt_shortwave=state.forcing.dt_dt_shortwave,
+            forcing_dt_dt_longwave=state.forcing.dt_dt_longwave,
+            forcing_dt_dt_boundary_layer=state.forcing.dt_dt_boundary_layer,
+            forcing_vapor_boundary_layer=state.forcing.vapor_boundary_layer,
+            grid_data_longitude=state.grid_data.longitude,
+            grid_data_latitude=state.grid_data.latitude,
+            grid_data_convection_fraction=state.grid_data.convection_fraction,
+            grid_data_surface_type=state.grid_data.surface_type,
+            gf_stochastic_multiplier=gf_locals.stochastic_multiplier,
+            local=self._locals,
+            tracer_locals=self._tracer_locals,
+            chemistry_tracers=convection_tracers.tracers if convection_tracers is not None else None,
+        ):
+            self._core(self._locals, self._tracer_locals)
+            self._postprocessing(self._locals)

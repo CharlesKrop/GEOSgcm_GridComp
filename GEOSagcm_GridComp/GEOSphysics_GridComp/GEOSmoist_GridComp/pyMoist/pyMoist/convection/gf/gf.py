@@ -2,12 +2,14 @@ from typing import TYPE_CHECKING
 
 from ndsl import NDSLRuntime, QuantityFactory, State, StencilFactory
 
-from pyMoist.convection.gf.config import GFConfig
-from pyMoist.convection.gf.cumulus_parameterization.gf2020 import GF2020CumulusParameterization
+from pyMoist.convection.gf.config import GFConfig, check_config
+from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.interface import CumulusParameterizationInterface
 from pyMoist.convection.gf.locals import GFLocals
 from pyMoist.convection.gf.postprocessing import GFPostprocessing
 from pyMoist.convection.gf.preprocessing import GFPreprocessing
 from pyMoist.saturation_tables import get_saturation_vapor_pressure_table
+from pyMoist.convection_tracers import ConvectionTracers
 
 if TYPE_CHECKING:
     from pyMoist.state import PhysicsState
@@ -23,6 +25,8 @@ class GF(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
+        number_of_tracers: int | None = None,
+        cumulus_parameterization_config: CumulusParameterizationConfig | None = None,
     ) -> None:
         """Initialize GF components and their shared workspace.
 
@@ -30,26 +34,37 @@ class GF(NDSLRuntime):
             stencil_factory: Factory used to compile NDSL stencils.
             quantity_factory: Factory used to allocate workspace fields.
             config: GF interface configuration.
-            moist_dt: Moist timestep [s].
+            number_of_tracers: Chemistry species count, or None if not yet supplied.
+            cumulus_parameterization_config: Scheme controls, or None to use Fortran defaults.
         """
         super().__init__(stencil_factory)
+
+        check_config(config)
 
         self._locals = GFLocals.make_locals(quantity_factory)
         saturation_tables = get_saturation_vapor_pressure_table(stencil_factory)
 
-        self._preprocessing = GFPreprocessing(stencil_factory, quantity_factory, config, saturation_tables)
+        self._preprocessing = GFPreprocessing(stencil_factory, config, saturation_tables)
 
-        # NOTE FOR TOBIAS: everything inside GF2020_INTERFACE in GEOS_GF_InterfaceMod.F90
-        self._cumulus_parameterization = GF2020CumulusParameterization(stencil_factory, quantity_factory)
+        self._cumulus_parameterization = CumulusParameterizationInterface(
+            stencil_factory,
+            quantity_factory,
+            config,
+            number_of_tracers,
+            cumulus_parameterization_config,
+        )
 
         self._postprocessing = GFPostprocessing(stencil_factory, quantity_factory, config)
 
-    def __call__(self, state: PhysicsState, alarm_is_ringing: bool) -> None:
+    def __call__(
+        self, state: PhysicsState, alarm_is_ringing: bool, convection_tracers: ConvectionTracers | None = None
+    ) -> None:
         """Run GF using the supplied moist-physics state.
 
         Args:
             state: Shared inputs and convection diagnostics updated in place.
             alarm_is_ringing: Whether to run GF rather than reuse held tendencies.
+            convection_tracers: Host-order chemistry tracers, required for tracer transport.
         """
         self._preprocessing(
             alarm_is_ringing=alarm_is_ringing,
@@ -82,7 +97,7 @@ class GF(NDSLRuntime):
             stochastic_multiplier_diagnostic=state.convection_state.gf_state.closure.stochastic_multiplier,
         )
         if alarm_is_ringing:
-            self._cumulus_parameterization()
+            self._cumulus_parameterization(state, self._locals, convection_tracers)
 
         self._postprocessing(
             alarm_is_ringing=alarm_is_ringing,

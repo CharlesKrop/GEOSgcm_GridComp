@@ -207,3 +207,37 @@ class GFConfig:
     """Multiplier for deep convective cloud fraction."""
     FIX_CNV_CLOUD: Bool
     """Enable the convective-cloud correction."""
+
+
+def check_config(config: GFConfig) -> None:
+    """Reject GF options whose required paths have not been implemented.
+
+    The plume core and post-plume feedback are incomplete for all
+    configurations; this check does not imply that the remaining options
+    constitute a complete implementation.
+
+    Args:
+        config: GF interface and shared scheme configuration.
+
+    Raises:
+        NotImplementedError: One or more unsupported options were requested.
+    """
+    failures = []
+
+    if config.USE_GF2020 != 1:
+        failures.append(f"USE_GF2020={config.USE_GF2020}: the legacy GF scheme is not implemented")
+    if config.ADV_TRIGGER != 0:
+        failures.append(f"ADV_TRIGGER={config.ADV_TRIGGER}: advanced triggers are not implemented")
+    if config.USE_CUP_2M_MOISTURE:
+        failures.append("USE_CUP_2M_MOISTURE=True: two-moment plume microphysics is not implemented")
+    if config.CONVECTION_TRACER == 1:
+        failures.append("CONVECTION_TRACER=1: cold-pool tracer feedback is not implemented")
+    if config.APPLY_SUB_MP == 1:
+        failures.append("APPLY_SUB_MP=1: subsidence microphysics feedback is not implemented")
+    if config.OUTPUT_SOUND == 1:
+        failures.append("OUTPUT_SOUND=1: sounding output is not implemented")
+    if config.USE_WETBULB == 1:
+        failures.append("USE_WETBULB=1: wet-bulb downdraft calculations are not implemented")
+
+    if failures:
+        raise NotImplementedError("Unsupported GF configuration:\n  - " + "\n  - ".join(failures))
