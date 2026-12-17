@@ -1,6 +1,8 @@
+from typing import Optional
+
 from ndsl import Local, NDSLRuntime, Quantity, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM
-from ndsl.dsl.gt4py import FORWARD, K, PARALLEL, computation, floor, interval, sqrt
+from ndsl.dsl.gt4py import FORWARD, PARALLEL, computation, floor, interval, sqrt
 from ndsl.dsl.typing import FloatField, FloatFieldIJ
 from ndsl.stencils.basic_operations_2d import copy_2d
 
@@ -113,7 +115,7 @@ def _compute_stochastic_multiplier(
         stochastic_multiplier: Output stochastic convection multiplier.
     """
 
-    from __externals__ import STOCHASTIC_CNV, STOCH_BOT, STOCH_TOP, k_end
+    from __externals__ import STOCH_BOT, STOCH_TOP, STOCHASTIC_CNV, k_end
 
     with computation(FORWARD), interval(0, 1):
         seedini: FloatFieldIJ = 0.0
@@ -279,14 +281,14 @@ class GFPreprocessing(NDSLRuntime):
         area: Quantity,
         convection_fraction: Quantity,
         buoyancy: Quantity,
-        edge_height_above_surface: Local | Quantity,
-        p: Local | Quantity,
-        p_kappa: Local | Quantity,
-        layer_height_above_surface: Local | Quantity,
-        th: Local | Quantity,
-        mass: Local | Quantity,
-        w: Local | Quantity,
-        adjusted_area: Local | Quantity,
+        edge_height_above_surface: Local,
+        p: Local,
+        p_kappa: Local,
+        layer_height_above_surface: Local,
+        th: Local,
+        mass: Local,
+        w: Local,
+        adjusted_area: Local,
         w_subgrid_deep: Quantity,
         w_subgrid_mid: Quantity,
         w_subgrid_shallow: Quantity,
@@ -296,8 +298,8 @@ class GFPreprocessing(NDSLRuntime):
         dice_number_dt: Quantity,
         precipitable_water: Quantity,
         saturation_precipitable_water: Quantity,
-        stochastic_multiplier: Local | Quantity,
-        stochastic_multiplier_diagnostic: Quantity | None,
+        stochastic_multiplier: Local,
+        stochastic_multiplier_diagnostic: Optional[FloatFieldIJ],
     ) -> None:
         """Prepare all fields required before the going to the GF2020 cumulus parameterization scheme.
 

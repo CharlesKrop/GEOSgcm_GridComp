@@ -2,7 +2,7 @@ from typing import cast
 
 from ndsl import Local, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.gt4py import FORWARD, K, PARALLEL, computation, interval
+from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, computation, interval
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 from ndsl.stencils.basic_operations import set_value
 from ndsl.stencils.basic_operations_2d import copy_2d
@@ -10,21 +10,10 @@ from ndsl.stencils.basic_operations_2d import copy_2d
 from pyMoist.constants import MAPL_UNDEF
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
-from pyMoist.convection.gf.cumulus_parameterization.locals import (
-    CumulusParameterizationLocals,
-    CumulusParameterizationTracerLocals,
-)
-from pyMoist.convection.gf.cumulus_parameterization.preprocessing import (
-    FloatFieldIJPlume,
-    FloatFieldPlume,
-    IntFieldIJPlume,
-)
+from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals, CumulusParameterizationTracerLocals
+from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 from pyMoist.convection_tracers import FloatField_ConvectionTracers
-from pyMoist.saturation_tables import (
-    GlobalTable_saturation_tables,
-    get_saturation_vapor_pressure_table,
-    saturation_specific_humidity_liquid_surface,
-)
+from pyMoist.saturation_tables import GlobalTable_saturation_tables, get_saturation_vapor_pressure_table, saturation_specific_humidity_liquid_surface
 
 
 def _select_columns(error_code: IntFieldIJPlume, do_this_column: IntFieldIJ) -> None:
@@ -189,8 +178,8 @@ def _precipitation_work_functions(
 def _plume_column_diagnostics(
     plume: Int,
     enabled: Int,
-    error_code: IntFieldIJPlume,
-    cloud_top: IntFieldIJPlume,
+    error_code: IntFieldIJPlume,  # pyright: ignore[reportInvalidTypeForm]
+    cloud_top: IntFieldIJPlume,  # pyright: ignore[reportInvalidTypeForm]
     pressure: FloatField,
     base_mass_flux: FloatFieldIJPlume,
     sigma: FloatFieldIJPlume,
@@ -261,11 +250,7 @@ def _extract_plume_profiles(
             xmb = base_mass_flux[0, 0][plume]
             host_updraft_profile = updraft_mass_flux.at(K=k_end - K, ddim=[plume]) * xmb
             if plume == 0:
-                host_downdraft_profile = (
-                    downdraft_mass_flux.at(K=k_end - K, ddim=[plume])
-                    * downdraft_efficiency[0, 0][plume]
-                    * xmb
-                )
+                host_downdraft_profile = downdraft_mass_flux.at(K=k_end - K, ddim=[plume]) * downdraft_efficiency[0, 0][plume] * xmb
 
 
 def _plume_profiles(
@@ -431,8 +416,12 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
 
         self._select_columns = stencil_factory.from_dims_halo(
             func=_select_columns,
-            compute_dims=[I_DIM, J_DIM],
-            externals={"DEEP": config.DEEP, "SHALLOW": config.SHALLOW, "MID": config.CONGESTUS},
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={
+                "DEEP": config.DEEP,
+                "SHALLOW": config.SHALLOW,
+                "MID": config.CONGESTUS,
+            },
         )
         self._aggregate_tendency = stencil_factory.from_dims_halo(
             func=_aggregate_tendency,
@@ -454,11 +443,11 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         )
         self._precipitation_work_functions = stencil_factory.from_dims_halo(
             func=_precipitation_work_functions,
-            compute_dims=[I_DIM, J_DIM],
+            compute_dims=[I_DIM, J_DIM, K_DIM],
         )
         self._plume_column_diagnostics = stencil_factory.from_dims_halo(
             func=_plume_column_diagnostics,
-            compute_dims=[I_DIM, J_DIM],
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"HAS_PLUMES": max(config.DEEP, config.SHALLOW, config.CONGESTUS) > 0},
         )
         self._extract_plume_profiles = stencil_factory.from_dims_halo(
@@ -468,7 +457,10 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         self._plume_profiles = stencil_factory.from_dims_halo(
             func=_plume_profiles,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"DTIME": config.DTIME, "ZERO_DIFF_VVEL": scheme_config.triggers.ZERO_DIFF_VVEL},
+            externals={
+                "DTIME": config.DTIME,
+                "ZERO_DIFF_VVEL": scheme_config.triggers.ZERO_DIFF_VVEL,
+            },
         )
         self._set_value = stencil_factory.from_dims_halo(
             func=set_value,
@@ -476,7 +468,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         )
         self._copy_2d = stencil_factory.from_dims_halo(
             func=copy_2d,
-            compute_dims=[I_DIM, J_DIM],
+            compute_dims=[I_DIM, J_DIM, K_DIM],
         )
         # A zero tracer count corresponds to an empty Fortran species loop.
         if config.USE_TRACER_TRANSP == 1 and number_of_tracers:
@@ -717,8 +709,20 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
 
             for plume, enabled, velocity, local_velocity, entrainment in (
                 (0, self._config.DEEP, w_deep, locals.w_subgrid_deep, entrainment_deep),
-                (1, self._config.SHALLOW, w_shallow, locals.w_subgrid_shallow, entrainment_shallow),
-                (2, self._config.CONGESTUS, w_mid, locals.w_subgrid_mid, entrainment_mid),
+                (
+                    1,
+                    self._config.SHALLOW,
+                    w_shallow,
+                    locals.w_subgrid_shallow,
+                    entrainment_shallow,
+                ),
+                (
+                    2,
+                    self._config.CONGESTUS,
+                    w_mid,
+                    locals.w_subgrid_mid,
+                    entrainment_mid,
+                ),
             ):
                 if enabled == 1:
                     # Extract plume-specific profiles:
@@ -773,9 +777,33 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         # and convection code. Convert error codes for host output: 0 becomes 1,
         # values greater than 1 become 0, and the inactive sentinel is retained.
         for plume, enabled, top, base, sigma, code, updraft in (
-            (0, self._config.DEEP, top_deep, base_deep, sigma_deep, code_deep, updraft_deep),
-            (1, self._config.SHALLOW, top_shallow, base_shallow, sigma_deep, code_shallow, updraft_shallow),
-            (2, self._config.CONGESTUS, top_mid, base_mid, sigma_mid, code_mid, updraft_mid),
+            (
+                0,
+                self._config.DEEP,
+                top_deep,
+                base_deep,
+                sigma_deep,
+                code_deep,
+                updraft_deep,
+            ),
+            (
+                1,
+                self._config.SHALLOW,
+                top_shallow,
+                base_shallow,
+                sigma_deep,
+                code_shallow,
+                updraft_shallow,
+            ),
+            (
+                2,
+                self._config.CONGESTUS,
+                top_mid,
+                base_mid,
+                sigma_mid,
+                code_mid,
+                updraft_mid,
+            ),
         ):
             self._plume_column_diagnostics(
                 plume=Int(plume),

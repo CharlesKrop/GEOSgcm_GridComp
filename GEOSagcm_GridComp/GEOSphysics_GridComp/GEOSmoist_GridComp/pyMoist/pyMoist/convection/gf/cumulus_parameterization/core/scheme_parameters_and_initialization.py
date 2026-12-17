@@ -5,10 +5,7 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import (
-    CumulusParameterizationConfig,
-    InternalHardcodedConstants,
-)
+from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig, InternalHardcodedConstants
 from pyMoist.convection.gf.cumulus_parameterization.core.locals import CumulusParameterizationCoreLocals
 from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
@@ -105,9 +102,7 @@ def _thermodynamic_forcing(
     with computation(PARALLEL), interval(0, -1):
         forced_temperature = temperature + (pbl_temperature_tendency + grid_temperature_tendency) * dt
         forced_vapor = max(SMALLER_QV, vapor + (pbl_vapor_tendency + grid_vapor_tendency) * dt)
-        moist_static_energy_tendency = CP * (pbl_temperature_tendency + grid_temperature_tendency) + XLV * (
-            pbl_vapor_tendency + grid_vapor_tendency
-        )
+        moist_static_energy_tendency = CP * (pbl_temperature_tendency + grid_temperature_tendency) + XLV * (pbl_vapor_tendency + grid_vapor_tendency)
         pbl_temperature = temperature + pbl_temperature_tendency * dt
         pbl_vapor = vapor + pbl_vapor_tendency * dt
 
@@ -258,8 +253,8 @@ def _initialize_columns(
     mbdt: FloatFieldIJ,
     edtmin: FloatFieldIJ,
     edtmax: FloatFieldIJ,
-    xf_ens: FloatFieldIJEnsemble,
-    pr_ens: FloatFieldIJEnsemble,
+    xf_ens: FloatFieldIJEnsemble,  # type: ignore
+    pr_ens: FloatFieldIJEnsemble,  # type: ignore
 ) -> None:
     """Initialize plume column work arrays and evaporation efficiency limits.
 
@@ -340,8 +335,8 @@ def _initialize_columns(
         mbdt = 0.1
         member = 0
         while member < ENSDIM:
-            xf_ens[0, 0][member] = 0.0
-            pr_ens[0, 0][member] = 0.0
+            xf_ens[0, 0][member] = 0.0  # type: ignore
+            pr_ens[0, 0][member] = 0.0  # type: ignore
             member = member + 1
 
         # Evaporation efficiency limits (edtmin / edtmax).
@@ -473,7 +468,10 @@ class SchemeParametersAndInitialization(NDSLRuntime):
     """Prepare a plume and initialize the first section of ``CUP_gf``."""
 
     def __init__(
-        self, stencil_factory: StencilFactory, config: GFConfig, scheme_config: CumulusParameterizationConfig
+        self,
+        stencil_factory: StencilFactory,
+        config: GFConfig,
+        scheme_config: CumulusParameterizationConfig,
     ) -> None:
         """Compile initialization stencils.
 
@@ -489,20 +487,31 @@ class SchemeParametersAndInitialization(NDSLRuntime):
         self._thermodynamic_forcing = stencil_factory.from_dims_halo(
             func=_thermodynamic_forcing,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"CP": constants.CP, "SMALLER_QV": scheme_config.internal.SMALLER_QV, "XLV": constants.XLV},
+            externals={
+                "CP": constants.CP,
+                "SMALLER_QV": scheme_config.internal.SMALLER_QV,
+                "XLV": constants.XLV,
+            },
         )
         self._physical_limits = stencil_factory.from_dims_halo(
-            func=_physical_limits, compute_dims=[I_DIM, J_DIM, K_DIM], externals={"PGCON": scheme_config.internal.PGCON}
+            func=_physical_limits,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={"PGCON": scheme_config.internal.PGCON},
         )
         self._initialize_columns = stencil_factory.from_dims_halo(
-            func=_initialize_columns, compute_dims=[I_DIM, J_DIM, K_DIM], externals={"ENSDIM": scheme_config.internal.ENSDIM}
+            func=_initialize_columns,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={"ENSDIM": scheme_config.internal.ENSDIM},
         )
         self._initialize_profiles = stencil_factory.from_dims_halo(func=_initialize_profiles, compute_dims=[I_DIM, J_DIM, K_DIM])
         self._scale_dependence = stencil_factory.from_dims_halo(func=_scale_dependence, compute_dims=[I_DIM, J_DIM, K_DIM])
         self._zero_random = stencil_factory.from_dims_halo(func=_zero_random, compute_dims=[I_DIM, J_DIM, K_DIM])
 
     def __call__(
-        self, plume: Int, interface_locals: CumulusParameterizationLocals, core_locals: CumulusParameterizationCoreLocals
+        self,
+        plume: Int,
+        interface_locals: CumulusParameterizationLocals,
+        core_locals: CumulusParameterizationCoreLocals,
     ) -> None:
         """Initialize one enabled plume.
 
@@ -513,58 +522,131 @@ class SchemeParametersAndInitialization(NDSLRuntime):
         """
         # Setup temperature and moisture excess for trigger.
         self._trigger_excess(
-            plume, self._scheme_config.physics.CUM_USE_EXCESS[0], self._scheme_config.physics.CUM_USE_EXCESS[1], self._scheme_config.physics.CUM_USE_EXCESS[2],
-            interface_locals.ocean_fraction, interface_locals.plume_surface.t_excess, interface_locals.plume_surface.vapor_excess,
-            core_locals.forcing.temperature_excess, core_locals.forcing.vapor_excess,
+            plume,
+            self._scheme_config.physics.CUM_USE_EXCESS[0],
+            self._scheme_config.physics.CUM_USE_EXCESS[1],
+            self._scheme_config.physics.CUM_USE_EXCESS[2],
+            interface_locals.ocean_fraction,
+            interface_locals.plume_surface.t_excess,
+            interface_locals.plume_surface.vapor_excess,
+            core_locals.forcing.temperature_excess,
+            core_locals.forcing.vapor_excess,
         )
         # Apply implicit PBL/radiation tendencies to thermodynamic profiles.
         self._thermodynamic_forcing(
-            self._config.DTIME, interface_locals.plume_environment.t, interface_locals.plume_environment.vapor,
-            interface_locals.grid_forcing_t, interface_locals.grid_forcing_vapor,
-            interface_locals.subgrid_forcing_t, interface_locals.subgrid_forcing_vapor,
-            core_locals.forcing.temperature, core_locals.forcing.vapor, core_locals.forcing.boundary_layer_temperature,
-            core_locals.forcing.boundary_layer_vapor, core_locals.forcing.moist_static_energy_tendency,
+            self._config.DTIME,
+            interface_locals.plume_environment.t,
+            interface_locals.plume_environment.vapor,
+            interface_locals.grid_forcing_t,
+            interface_locals.grid_forcing_vapor,
+            interface_locals.subgrid_forcing_t,
+            interface_locals.subgrid_forcing_vapor,
+            core_locals.forcing.temperature,
+            core_locals.forcing.vapor,
+            core_locals.forcing.boundary_layer_temperature,
+            core_locals.forcing.boundary_layer_vapor,
+            core_locals.forcing.moist_static_energy_tendency,
         )
         # Convection physical limits & triggers.
         self._physical_limits(
-            plume, self._scheme_config.triggers.MOIST_TRIGGER, self._scheme_config.physics.CUM_CAP_MAXS[0],
-            self._scheme_config.physics.CUM_CAP_MAXS[1], self._scheme_config.physics.CUM_CAP_MAXS[2],
-            self._scheme_config.physics.LAMBAU_DEEP, self._scheme_config.physics.LAMBAU_MID, self._scheme_config.physics.LAMBAU_SHDN,
-            self._config.C0_DEEP, self._config.C0_SHAL, self._config.C0_MID,
-            core_locals.plume.z_cloud_top_min, core_locals.plume.z_cloud_top_max, core_locals.plume.depth_min,
-            core_locals.plume.zkbmax, core_locals.plume.zcutdown, core_locals.plume.z_detr, core_locals.plume.c0,
-            core_locals.closure.cap_max, core_locals.closure.cap_max_increment,
-            core_locals.closure.lambau_dp, core_locals.closure.lambau_dn,
+            plume,
+            self._scheme_config.triggers.MOIST_TRIGGER,
+            self._scheme_config.physics.CUM_CAP_MAXS[0],
+            self._scheme_config.physics.CUM_CAP_MAXS[1],
+            self._scheme_config.physics.CUM_CAP_MAXS[2],
+            self._scheme_config.physics.LAMBAU_DEEP,
+            self._scheme_config.physics.LAMBAU_MID,
+            self._scheme_config.physics.LAMBAU_SHDN,
+            self._config.C0_DEEP,
+            self._config.C0_SHAL,
+            self._config.C0_MID,
+            core_locals.plume.z_cloud_top_min,
+            core_locals.plume.z_cloud_top_max,
+            core_locals.plume.depth_min,
+            core_locals.plume.zkbmax,
+            core_locals.plume.zcutdown,
+            core_locals.plume.z_detr,
+            core_locals.plume.c0,
+            core_locals.closure.cap_max,
+            core_locals.closure.cap_max_increment,
+            core_locals.closure.lambau_dp,
+            core_locals.closure.lambau_dn,
         )
         # Array initialization and evaporation efficiency limits.
         self._initialize_columns(
-            plume, interface_locals.ocean_fraction,
-            self._scheme_config.physics.CUM_MIN_EDT_LAND[0], self._scheme_config.physics.CUM_MIN_EDT_LAND[1], self._scheme_config.physics.CUM_MIN_EDT_LAND[2],
-            self._scheme_config.physics.CUM_MIN_EDT_OCEAN[0], self._scheme_config.physics.CUM_MIN_EDT_OCEAN[1], self._scheme_config.physics.CUM_MIN_EDT_OCEAN[2],
-            self._scheme_config.physics.CUM_MAX_EDT_LAND[0], self._scheme_config.physics.CUM_MAX_EDT_LAND[1], self._scheme_config.physics.CUM_MAX_EDT_LAND[2],
-            self._scheme_config.physics.CUM_MAX_EDT_OCEAN[0], self._scheme_config.physics.CUM_MAX_EDT_OCEAN[1], self._scheme_config.physics.CUM_MAX_EDT_OCEAN[2],
-            core_locals.plume.kbmax, interface_locals.stable_level_mid, core_locals.plume.ierr2, core_locals.plume.ierr3,
-            interface_locals.precipitation, interface_locals.downdraft_efficiency, interface_locals.lightning_density,
-            core_locals.forcing.timescale, core_locals.closure.sigd, core_locals.closure.aa0, core_locals.closure.aa1,
-            core_locals.closure.aa2, core_locals.closure.aa3, core_locals.closure.aa0_bl, core_locals.closure.aa1_bl,
-            core_locals.closure.aa1_fa, core_locals.closure.cin1, core_locals.closure.xk_x, core_locals.closure.edt,
-            core_locals.closure.tau_bl, core_locals.closure.tau_ecmwf, core_locals.closure.q_wetbulb,
-            core_locals.closure.t_wetbulb, core_locals.closure.xf_dicycle, core_locals.closure.x_add_buoy,
-            core_locals.closure.mbdt, core_locals.closure.edtmin, core_locals.closure.edtmax,
-            core_locals.closure.xf_ens, core_locals.closure.pr_ens,
+            plume,
+            interface_locals.ocean_fraction,
+            self._scheme_config.physics.CUM_MIN_EDT_LAND[0],
+            self._scheme_config.physics.CUM_MIN_EDT_LAND[1],
+            self._scheme_config.physics.CUM_MIN_EDT_LAND[2],
+            self._scheme_config.physics.CUM_MIN_EDT_OCEAN[0],
+            self._scheme_config.physics.CUM_MIN_EDT_OCEAN[1],
+            self._scheme_config.physics.CUM_MIN_EDT_OCEAN[2],
+            self._scheme_config.physics.CUM_MAX_EDT_LAND[0],
+            self._scheme_config.physics.CUM_MAX_EDT_LAND[1],
+            self._scheme_config.physics.CUM_MAX_EDT_LAND[2],
+            self._scheme_config.physics.CUM_MAX_EDT_OCEAN[0],
+            self._scheme_config.physics.CUM_MAX_EDT_OCEAN[1],
+            self._scheme_config.physics.CUM_MAX_EDT_OCEAN[2],
+            core_locals.plume.kbmax,
+            interface_locals.stable_level_mid,
+            core_locals.plume.ierr2,
+            core_locals.plume.ierr3,
+            interface_locals.precipitation,
+            interface_locals.downdraft_efficiency,
+            interface_locals.lightning_density,
+            core_locals.forcing.timescale,
+            core_locals.closure.sigd,
+            core_locals.closure.aa0,
+            core_locals.closure.aa1,
+            core_locals.closure.aa2,
+            core_locals.closure.aa3,
+            core_locals.closure.aa0_bl,
+            core_locals.closure.aa1_bl,
+            core_locals.closure.aa1_fa,
+            core_locals.closure.cin1,
+            core_locals.closure.xk_x,
+            core_locals.closure.edt,
+            core_locals.closure.tau_bl,
+            core_locals.closure.tau_ecmwf,
+            core_locals.closure.q_wetbulb,
+            core_locals.closure.t_wetbulb,
+            core_locals.closure.xf_dicycle,
+            core_locals.closure.x_add_buoy,
+            core_locals.closure.mbdt,
+            core_locals.closure.edtmin,
+            core_locals.closure.edtmax,
+            core_locals.closure.xf_ens,
+            core_locals.closure.pr_ens,
         )
         # Initial entrainment/detrainment profiles.
         self._initialize_profiles(
-            plume, self._config.ENTR_DP, self._config.ENTR_SH, self._config.ENTR_MD, interface_locals.plume_environment.height,
-            core_locals.environment.z, core_locals.modified_environment.xz, core_locals.plume.hcdo,
-            core_locals.transport.cupclw, core_locals.plume.qrcdo, core_locals.transport.hcot,
-            core_locals.transport.c1d, core_locals.transport.evap_bcb, interface_locals.entrainment, core_locals.transport.cd,
+            plume,
+            self._config.ENTR_DP,
+            self._config.ENTR_SH,
+            self._config.ENTR_MD,
+            interface_locals.plume_environment.height,
+            core_locals.environment.z,
+            core_locals.modified_environment.xz,
+            core_locals.plume.hcdo,
+            core_locals.transport.cupclw,
+            core_locals.plume.qrcdo,
+            core_locals.transport.hcot,
+            core_locals.transport.c1d,
+            core_locals.transport.evap_bcb,
+            interface_locals.entrainment,
+            core_locals.transport.cd,
         )
         # Scale dependence factor (sig).
         self._scale_dependence(
-            plume, self._config.USE_SCALE_DEP, self._config.SIGMA_DX, self._config.SIGMA_EXP,
-            interface_locals.grid_length, interface_locals.stochastic_multiplier,
-            interface_locals.error_code, interface_locals.scale_dependence,
+            plume,
+            self._config.USE_SCALE_DEP,
+            self._config.SIGMA_DX,
+            self._config.SIGMA_EXP,
+            interface_locals.grid_length,
+            interface_locals.stochastic_multiplier,
+            interface_locals.error_code,
+            interface_locals.scale_dependence,
         )
         # Random number generation for stochastic physics.
         if plume == 0 and self._scheme_config.triggers.USE_RANDOM_NUM > 1.0e-6:

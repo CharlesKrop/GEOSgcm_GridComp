@@ -4,7 +4,7 @@ from typing import cast
 import numpy as np
 from ndsl import Local, LocalState, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM
-from ndsl.dsl.gt4py import BACKWARD, FORWARD, IJ, IJK, K, PARALLEL, Field, computation, floor, interval, sqrt
+from ndsl.dsl.gt4py import BACKWARD, FORWARD, IJ, IJK, PARALLEL, Field, K, computation, floor, interval, sqrt
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 from ndsl.stencils.basic_operations import set_value
 from ndsl.stencils.basic_operations_2d import copy_2d, set_value_2d
@@ -13,11 +13,9 @@ from pyMoist.constants import MAPL_CP, MAPL_GRAV, MAPL_P00, MAPL_RGAS, MAPL_VIRE
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
-from pyMoist.convection.gf.cumulus_parameterization.locals import (
-    CumulusParameterizationLocals,
-    CumulusParameterizationTracerLocals,
-)
+from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals, CumulusParameterizationTracerLocals
 from pyMoist.convection_tracers import FloatField_ConvectionTracers
+
 
 FloatFieldIJPlume = Field[IJ, (Float, constants.NUMBER_OF_PLUMES)]
 IntFieldIJPlume = Field[IJ, (Int, constants.NUMBER_OF_PLUMES)]
@@ -34,40 +32,40 @@ def _zero_integer(field: IntFieldIJ) -> None:
         field = 0
 
 
-def _zero_integer_plumes(field: IntFieldIJPlume) -> None:
+def _zero_integer_plumes(field: IntFieldIJPlume) -> None:  # type: ignore
     """Initialize a two-dimensional integer plume-tracking field.
 
     Args:
         field: Output column and plume field.
     """
     with computation(FORWARD), interval(0, 1):
-        field[0, 0][0] = 0
-        field[0, 0][1] = 0
-        field[0, 0][2] = 0
+        field[0, 0][0] = 0  # type: ignore
+        field[0, 0][1] = 0  # type: ignore
+        field[0, 0][2] = 0  # type: ignore
 
 
-def _zero_real_plumes_2d(field: FloatFieldIJPlume) -> None:
+def _zero_real_plumes_2d(field: FloatFieldIJPlume) -> None:  # type: ignore
     """Initialize a two-dimensional real plume-tracking field.
 
     Args:
         field: Output column and plume field.
     """
     with computation(FORWARD), interval(0, 1):
-        field[0, 0][0] = 0.0
-        field[0, 0][1] = 0.0
-        field[0, 0][2] = 0.0
+        field[0, 0][0] = 0.0  # type: ignore
+        field[0, 0][1] = 0.0  # type: ignore
+        field[0, 0][2] = 0.0  # type: ignore
 
 
-def _zero_real_plumes_3d(field: FloatFieldPlume) -> None:
+def _zero_real_plumes_3d(field: FloatFieldPlume) -> None:  # type: ignore
     """Initialize a three-dimensional real plume-tracking field.
 
     Args:
         field: Output layer and plume field.
     """
     with computation(PARALLEL), interval(...):
-        field[0, 0, 0][0] = 0.0
-        field[0, 0, 0][1] = 0.0
-        field[0, 0, 0][2] = 0.0
+        field[0, 0, 0][0] = 0.0  # type: ignore
+        field[0, 0, 0][1] = 0.0  # type: ignore
+        field[0, 0, 0][2] = 0.0  # type: ignore
 
 
 def _surface_inputs(
@@ -145,7 +143,10 @@ def _surface_inputs(
         else:
             pbl_level = 0
         if CONVECTION_TRACER == 1:
-            column_saturation = max(0.0, min(1.0, precipitable_water / (1.0e-6 + saturation_precipitable_water)))
+            column_saturation = max(
+                0.0,
+                min(1.0, precipitable_water / (1.0e-6 + saturation_precipitable_water)),
+            )
 
 
 def _dynamics_geometry(
@@ -755,13 +756,20 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         self._load_environment = stencil_factory.from_dims_halo(
             func=_load_environment,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"DTIME": config.DTIME, "APPLY_SUB_MP": scheme_config.triggers.APPLY_SUB_MP},
+            externals={
+                "DTIME": config.DTIME,
+                "APPLY_SUB_MP": scheme_config.triggers.APPLY_SUB_MP,
+            },
         )
 
         self._surface_scaling = stencil_factory.from_dims_halo(
             func=_surface_scaling,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"CP": constants.CP, "TINY": Float(np.finfo(Float).tiny), "XLV": constants.XLV},
+            externals={
+                "CP": constants.CP,
+                "TINY": Float(np.finfo(Float).tiny),
+                "XLV": constants.XLV,
+            },
         )
 
     def __call__(
@@ -997,7 +1005,11 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         ):
             self._zero_3d(field=field, value=Float(0.0))
 
-        for field in (cloud_total_water_flux, cloud_updraft_mass_flux, gf_precipitation_flux):
+        for field in (
+            cloud_total_water_flux,
+            cloud_updraft_mass_flux,
+            gf_precipitation_flux,
+        ):
             self._zero_interface(field=field, value=Float(0.0))
 
         for field in (
@@ -1278,7 +1290,11 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             feedback = local.feedback
 
             # Initialize local slice arrays.
-            for field in (environment.omega, feedback.vapor_tendency, environment.temperature_perturbation):
+            for field in (
+                environment.omega,
+                feedback.vapor_tendency,
+                environment.temperature_perturbation,
+            ):
                 self._zero_3d(field=field, value=Float(0.0))
 
             # Vertical array loading, including resolved microphysics when enabled.

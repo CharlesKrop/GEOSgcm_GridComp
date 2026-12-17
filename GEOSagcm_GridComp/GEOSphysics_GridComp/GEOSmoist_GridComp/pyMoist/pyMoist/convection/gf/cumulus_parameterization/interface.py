@@ -9,15 +9,12 @@ from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig, check_config
 from pyMoist.convection.gf.cumulus_parameterization.core import CumulusParameterizationCore
-from pyMoist.convection.gf.cumulus_parameterization.locals import (
-    PLUME_DIM,
-    CumulusParameterizationLocals,
-    CumulusParameterizationTracerLocals,
-)
+from pyMoist.convection.gf.cumulus_parameterization.locals import PLUME_DIM, CumulusParameterizationLocals, CumulusParameterizationTracerLocals
 from pyMoist.convection.gf.cumulus_parameterization.postprocessing import CumulusParameterizationPostprocessing
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import CumulusParameterizationPreprocessing
 from pyMoist.convection.gf.locals import GFLocals
 from pyMoist.convection_tracers import CONVECTION_TRACER_DIM, ConvectionTracers, FloatField_ConvectionTracers
+
 
 if TYPE_CHECKING:
     from pyMoist.state import PhysicsState
@@ -80,16 +77,35 @@ class CumulusParameterizationInterface(NDSLRuntime):
 
         # Allocate workspace.
         self._tracer_locals = (
-            CumulusParameterizationTracerLocals.make_locals(quantity_factory, data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers}) if number_of_tracers else None
+            CumulusParameterizationTracerLocals.make_locals(
+                quantity_factory,
+                data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers},
+            )
+            if number_of_tracers
+            else None
         )
         self._locals = CumulusParameterizationLocals.make_locals(quantity_factory, data_dimensions={PLUME_DIM: constants.NUMBER_OF_PLUMES})
 
         self._preprocessing = CumulusParameterizationPreprocessing(
-            stencil_factory, quantity_factory, config, cumulus_parameterization_config, number_of_tracers
+            stencil_factory,
+            quantity_factory,
+            config,
+            cumulus_parameterization_config,
+            number_of_tracers,
         )
-        self._core = CumulusParameterizationCore(stencil_factory, quantity_factory, config, cumulus_parameterization_config, number_of_tracers)
+        self._core = CumulusParameterizationCore(
+            stencil_factory,
+            quantity_factory,
+            config,
+            cumulus_parameterization_config,
+            number_of_tracers,
+        )
         self._postprocessing = CumulusParameterizationPostprocessing(
-            stencil_factory, quantity_factory, config, cumulus_parameterization_config, number_of_tracers
+            stencil_factory,
+            quantity_factory,
+            config,
+            cumulus_parameterization_config,
+            number_of_tracers,
         )
 
     def __call__(
@@ -207,7 +223,6 @@ class CumulusParameterizationInterface(NDSLRuntime):
 
         # prevent further calculations if GF has been called too early in SCM mode
         if not self._preprocessing.single_column_stop:
-
             self._core(self._locals, self._tracer_locals)
 
             # handle output of the cumulus parameterization core
