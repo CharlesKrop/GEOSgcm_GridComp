@@ -1,16 +1,12 @@
 from ndsl import Local, NDSLRuntime, Quantity, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM
-from ndsl.dsl.gt4py import FORWARD, K, PARALLEL, computation, floor, interval, sqrt
+from ndsl.dsl.gt4py import FORWARD, PARALLEL, computation, floor, interval, sqrt
 from ndsl.dsl.typing import FloatField, FloatFieldIJ
 from ndsl.stencils.basic_operations_2d import copy_2d
 
 from pyMoist.constants import MAPL_GRAV, MAPL_KAPPA, MAPL_P00, MAPL_RDRY, MAPL_VIREPS
 from pyMoist.convection.gf.config import GFConfig
-from pyMoist.saturation_tables import (
-    GlobalTable_saturation_tables,
-    SaturationVaporPressureTable,
-    saturation_specific_humidity,
-)
+from pyMoist.saturation_tables import GlobalTable_saturation_tables, SaturationVaporPressureTable, saturation_specific_humidity
 
 
 def _derive_state(
@@ -46,9 +42,7 @@ def _derive_state(
     with computation(PARALLEL), interval(0, -1):
         p = 0.5 * (p_interface + p_interface[0, 0, 1])
         p_kappa = (p / MAPL_P00) ** MAPL_KAPPA
-        layer_height_above_surface = 0.5 * (
-            edge_height_above_surface + edge_height_above_surface[0, 0, 1]
-        )
+        layer_height_above_surface = 0.5 * (edge_height_above_surface + edge_height_above_surface[0, 0, 1])
         th = t / p_kappa
         mass = (p_interface[0, 0, 1] - p_interface) / MAPL_GRAV
 
@@ -71,9 +65,7 @@ def _compute_vertical_velocity(
     """
 
     with computation(PARALLEL), interval(...):
-        w = -omega / (
-            MAPL_GRAV * p / (MAPL_RDRY * t * (1.0 + MAPL_VIREPS * mixing_ratio))
-        )
+        w = -omega / (MAPL_GRAV * p / (MAPL_RDRY * t * (1.0 + MAPL_VIREPS * mixing_ratio)))
 
 
 def _compute_tpwi(
@@ -121,7 +113,7 @@ def _compute_stochastic_multiplier(
         stochastic_multiplier: Output stochastic convection multiplier.
     """
 
-    from __externals__ import STOCHASTIC_CNV, STOCH_BOT, STOCH_TOP, k_end
+    from __externals__ import STOCH_BOT, STOCH_TOP, STOCHASTIC_CNV, k_end
 
     with computation(FORWARD), interval(0, 1):
         seedini: FloatFieldIJ = 0.0
@@ -194,16 +186,12 @@ def _prepare_area_and_outputs(
     with computation(FORWARD), interval(0, 1):
         if GF_MIN_AREA > 0.0:
             if area > GF_MIN_AREA:
-                adjusted_area = GF_MIN_AREA * convection_fraction + area * (
-                    1.0 - convection_fraction
-                )
+                adjusted_area = GF_MIN_AREA * convection_fraction + area * (1.0 - convection_fraction)
             else:
                 adjusted_area = area
         elif GF_MIN_AREA < 0.0:
             if area > -GF_MIN_AREA:
-                adjusted_area = area * convection_fraction - GF_MIN_AREA * (
-                    1.0 - convection_fraction
-                )
+                adjusted_area = area * convection_fraction - GF_MIN_AREA * (1.0 - convection_fraction)
             else:
                 adjusted_area = area
         else:
@@ -373,12 +361,8 @@ class GFPreprocessing(NDSLRuntime):
                 precipitable_water=precipitable_water,
                 saturation_precipitable_water=saturation_precipitable_water,
             )
-            self._compute_stochastic_multiplier(
-                stochastic_multiplier=stochastic_multiplier, t=t
-            )
-            self._copy_2d(
-                input=stochastic_multiplier, output=stochastic_multiplier_diagnostic
-            )
+            self._compute_stochastic_multiplier(stochastic_multiplier=stochastic_multiplier, t=t)
+            self._copy_2d(input=stochastic_multiplier, output=stochastic_multiplier_diagnostic)
 
             if self._config.USE_GF2020:
                 self._compute_vertical_velocity(

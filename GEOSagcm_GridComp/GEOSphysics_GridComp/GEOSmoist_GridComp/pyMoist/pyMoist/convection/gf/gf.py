@@ -8,8 +8,9 @@ from pyMoist.convection.gf.cumulus_parameterization.interface import CumulusPara
 from pyMoist.convection.gf.locals import GFLocals
 from pyMoist.convection.gf.postprocessing import GFPostprocessing
 from pyMoist.convection.gf.preprocessing import GFPreprocessing
-from pyMoist.saturation_tables import get_saturation_vapor_pressure_table
 from pyMoist.convection_tracers import ConvectionTracers
+from pyMoist.saturation_tables import get_saturation_vapor_pressure_table
+
 
 if TYPE_CHECKING:
     from pyMoist.state import PhysicsState
@@ -56,9 +57,7 @@ class GF(NDSLRuntime):
 
         self._postprocessing = GFPostprocessing(stencil_factory, quantity_factory, config)
 
-    def __call__(
-        self, state: PhysicsState, alarm_is_ringing: bool, convection_tracers: ConvectionTracers | None = None
-    ) -> None:
+    def __call__(self, state: PhysicsState, alarm_is_ringing: bool, convection_tracers: ConvectionTracers | None = None) -> None:
         """Run GF using the supplied moist-physics state.
 
         Args:

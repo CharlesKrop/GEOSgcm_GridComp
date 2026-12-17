@@ -2,28 +2,9 @@ import dataclasses
 from typing import cast
 
 import numpy as np
-from ndsl import (
-    Local,
-    LocalState,
-    NDSLRuntime,
-    Quantity,
-    QuantityFactory,
-    StencilFactory,
-)
+from ndsl import Local, LocalState, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM
-from ndsl.dsl.gt4py import (
-    BACKWARD,
-    FORWARD,
-    IJ,
-    IJK,
-    K,
-    PARALLEL,
-    Field,
-    computation,
-    floor,
-    interval,
-    sqrt,
-)
+from ndsl.dsl.gt4py import BACKWARD, FORWARD, IJ, IJK, PARALLEL, Field, K, computation, floor, interval, sqrt
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 from ndsl.stencils.basic_operations import set_value
 from ndsl.stencils.basic_operations_2d import copy_2d, set_value_2d
@@ -31,14 +12,10 @@ from ndsl.stencils.basic_operations_2d import copy_2d, set_value_2d
 from pyMoist.constants import MAPL_CP, MAPL_GRAV, MAPL_P00, MAPL_RGAS, MAPL_VIREPS
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import (
-    CumulusParameterizationConfig,
-)
-from pyMoist.convection.gf.cumulus_parameterization.locals import (
-    CumulusParameterizationLocals,
-    CumulusParameterizationTracerLocals,
-)
+from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals, CumulusParameterizationTracerLocals
 from pyMoist.convection_tracers import FloatField_ConvectionTracers
+
 
 FloatFieldIJPlume = Field[IJ, (Float, constants.NUMBER_OF_PLUMES)]
 IntFieldIJPlume = Field[IJ, (Int, constants.NUMBER_OF_PLUMES)]
@@ -55,40 +32,40 @@ def _zero_integer(field: IntFieldIJ) -> None:
         field = 0
 
 
-def _zero_integer_plumes(field: IntFieldIJPlume) -> None:
+def _zero_integer_plumes(field: IntFieldIJPlume) -> None:  # type: ignore
     """Initialize a two-dimensional integer plume-tracking field.
 
     Args:
         field: Output column and plume field.
     """
     with computation(FORWARD), interval(0, 1):
-        field[0, 0][0] = 0
-        field[0, 0][1] = 0
-        field[0, 0][2] = 0
+        field[0, 0][0] = 0  # type: ignore
+        field[0, 0][1] = 0  # type: ignore
+        field[0, 0][2] = 0  # type: ignore
 
 
-def _zero_real_plumes_2d(field: FloatFieldIJPlume) -> None:
+def _zero_real_plumes_2d(field: FloatFieldIJPlume) -> None:  # type: ignore
     """Initialize a two-dimensional real plume-tracking field.
 
     Args:
         field: Output column and plume field.
     """
     with computation(FORWARD), interval(0, 1):
-        field[0, 0][0] = 0.0
-        field[0, 0][1] = 0.0
-        field[0, 0][2] = 0.0
+        field[0, 0][0] = 0.0  # type: ignore
+        field[0, 0][1] = 0.0  # type: ignore
+        field[0, 0][2] = 0.0  # type: ignore
 
 
-def _zero_real_plumes_3d(field: FloatFieldPlume) -> None:
+def _zero_real_plumes_3d(field: FloatFieldPlume) -> None:  # type: ignore
     """Initialize a three-dimensional real plume-tracking field.
 
     Args:
         field: Output layer and plume field.
     """
     with computation(PARALLEL), interval(...):
-        field[0, 0, 0][0] = 0.0
-        field[0, 0, 0][1] = 0.0
-        field[0, 0, 0][2] = 0.0
+        field[0, 0, 0][0] = 0.0  # type: ignore
+        field[0, 0, 0][1] = 0.0  # type: ignore
+        field[0, 0, 0][2] = 0.0  # type: ignore
 
 
 def _surface_inputs(
@@ -150,11 +127,7 @@ def _surface_inputs(
         else:
             surface_t = t_2m
         surface_moisture_flux = evaporation
-        surface_heat_flux = sensible_heat_flux / (
-            1004.0
-            * p_interface.at(K=k_end + 1)
-            / (287.04 * t.at(K=k_end) * (1.0 + 0.608 * vapor.at(K=k_end)))
-        )
+        surface_heat_flux = sensible_heat_flux / (1004.0 * p_interface.at(K=k_end + 1) / (287.04 * t.at(K=k_end) * (1.0 + 0.608 * vapor.at(K=k_end))))
         topography = surface_geopotential / MAPL_GRAV
         ocean_fraction = 1.0 - land_fraction
         if SINGLE_COLUMN:
@@ -206,22 +179,15 @@ def _dynamics_geometry(
         pke_upper = (p_interface / MAPL_P00) ** (MAPL_RGAS / MAPL_CP)
         virtual_theta = (t / pk) * (1.0 + MAPL_VIREPS * vapor)
         layer_height = (MAPL_CP / MAPL_GRAV) * (pke_lower - pk) * virtual_theta
-        edge_height = (
-            layer_height + (MAPL_CP / MAPL_GRAV) * (pk - pke_upper) * virtual_theta
-        )
+        edge_height = layer_height + (MAPL_CP / MAPL_GRAV) * (pk - pke_upper) * virtual_theta
 
     with computation(BACKWARD), interval(0, -1):
         pk = (p / MAPL_P00) ** (MAPL_RGAS / MAPL_CP)
         pke_lower = (p_interface[0, 0, 1] / MAPL_P00) ** (MAPL_RGAS / MAPL_CP)
         pke_upper = (p_interface / MAPL_P00) ** (MAPL_RGAS / MAPL_CP)
         virtual_theta = (t / pk) * (1.0 + MAPL_VIREPS * vapor)
-        layer_height = (
-            edge_height[0, 0, 1]
-            + (MAPL_CP / MAPL_GRAV) * (pke_lower - pk) * virtual_theta
-        )
-        edge_height = (
-            layer_height + (MAPL_CP / MAPL_GRAV) * (pk - pke_upper) * virtual_theta
-        )
+        layer_height = edge_height[0, 0, 1] + (MAPL_CP / MAPL_GRAV) * (pke_lower - pk) * virtual_theta
+        edge_height = layer_height + (MAPL_CP / MAPL_GRAV) * (pk - pke_upper) * virtual_theta
 
 
 def _zero_surface_height(edge_height: FloatField) -> None:
@@ -367,9 +333,7 @@ def _environment(
         ccn = max(100.0, min(5000.0, activated_liquid.at(K=k_end - K) * 1.0e-6))
         liquid = large_scale_liquid.at(K=k_end - K) + convective_liquid.at(K=k_end - K)
         ice = large_scale_ice.at(K=k_end - K) + convective_ice.at(K=k_end - K)
-        cloud_fraction = large_scale_cloud_fraction.at(
-            K=k_end - K
-        ) + convective_cloud_fraction.at(K=k_end - K)
+        cloud_fraction = large_scale_cloud_fraction.at(K=k_end - K) + convective_cloud_fraction.at(K=k_end - K)
         if CONVECTION_TRACER == 1:
             buoyancy_excess = convection_tracer.at(K=k_end - K)
         else:
@@ -378,11 +342,7 @@ def _environment(
         out_w_mid = w_mid.at(K=k_end - K)
         out_w_shallow = w_shallow.at(K=k_end - K)
         if DYNAMICS:
-            grid_forcing_t = (
-                dt_dt_dynamics.at(K=k_end - K)
-                + dt_dt_shortwave.at(K=k_end - K)
-                + dt_dt_longwave.at(K=k_end - K)
-            )
+            grid_forcing_t = dt_dt_dynamics.at(K=k_end - K) + dt_dt_shortwave.at(K=k_end - K) + dt_dt_longwave.at(K=k_end - K)
             grid_forcing_vapor = vapor_dynamics.at(K=k_end - K)
             advective_forcing_t = dt_dt_dynamics.at(K=k_end - K)
             subgrid_forcing_t = dt_dt_boundary_layer.at(K=k_end - K)
@@ -457,9 +417,7 @@ def _map_chemistry(
     with computation(PARALLEL), interval(...):
         tracer = 0
         while tracer < NUMBER_OF_TRACERS:
-            chemistry[0, 0, 0][tracer] = max(
-                tracers.at(K=k_end - K, ddim=[tracer]), MIN_TRACER
-            )
+            chemistry[0, 0, 0][tracer] = max(tracers.at(K=k_end - K, ddim=[tracer]), MIN_TRACER)
             tracer += 1
 
 
@@ -690,9 +648,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         self._locals = PrePlumeLocals.make_locals(quantity_factory)
         self._config = config
         self._scheme_config = scheme_config
-        self._single_column = stencil_factory.grid_indexing.get_shape(
-            [I_DIM, J_DIM]
-        ) == (1, 1)
+        self._single_column = stencil_factory.grid_indexing.get_shape([I_DIM, J_DIM]) == (1, 1)
         self.single_column_stop = False
 
         # Construct stencils.
@@ -1257,9 +1213,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             # Set up 3D arrays, including liquid CCN via cbf, and reverse the host
             # vertical order. Transfer sub-grid vertical velocity and initialize
             # the convection tracer (cold pool memory).
-            self._surface_pressure(
-                p_interface=p_interface, surface_pressure=locals.surface_pressure
-            )
+            self._surface_pressure(p_interface=p_interface, surface_pressure=locals.surface_pressure)
             self._environment(
                 t=t,
                 p=p,
@@ -1324,13 +1278,9 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
                 out_longitude=locals.plume_surface.longitude,
                 out_latitude=locals.plume_surface.latitude,
             )
-            self._copy_2d(
-                input=grid_data_convection_fraction, output=locals.convection_fraction
-            )
+            self._copy_2d(input=grid_data_convection_fraction, output=locals.convection_fraction)
             self._copy_2d(input=grid_data_surface_type, output=locals.surface_type)
-            self._copy_2d(
-                input=gf_stochastic_multiplier, output=locals.stochastic_multiplier
-            )
+            self._copy_2d(input=gf_stochastic_multiplier, output=locals.stochastic_multiplier)
 
             # GF2020 driver setup: initialize local slices, load vertical profiles,
             # and compute boundary-layer scaling and surface forcing.

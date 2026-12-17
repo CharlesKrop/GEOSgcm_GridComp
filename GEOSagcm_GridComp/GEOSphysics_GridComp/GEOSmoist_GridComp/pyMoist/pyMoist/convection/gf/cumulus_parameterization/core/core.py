@@ -19,10 +19,7 @@ from pyMoist.convection.gf.cumulus_parameterization.core.locals import (
 )
 from pyMoist.convection.gf.cumulus_parameterization.core.scheme_parameters_and_initialization import SchemeParametersAndInitialization
 from pyMoist.convection.gf.cumulus_parameterization.core.updraft_plume_model_and_boundary_determination import UpdraftPlumeModelAndBoundaryDetermination
-from pyMoist.convection.gf.cumulus_parameterization.locals import (
-    CumulusParameterizationLocals,
-    CumulusParameterizationTracerLocals,
-)
+from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals, CumulusParameterizationTracerLocals
 from pyMoist.convection_tracers import CONVECTION_TRACER_DIM
 
 

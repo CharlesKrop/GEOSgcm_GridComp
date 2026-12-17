@@ -14,7 +14,7 @@ from pyMoist.state import PhysicsState
 
 def _smoke_config() -> GFConfig:
     """Use a minimal supported configuration with only the shallow plume enabled."""
-    values = {item.name: item.type(0) for item in fields(GFConfig)}
+    values = {item.name: item.type(0) for item in fields(GFConfig)}  # type: ignore
     values.update(
         DTIME=Float(300.0),
         USE_GF2020=Int(1),
@@ -44,9 +44,7 @@ class _GFPreprocessingSmokeDriver(NDSLRuntime):
         super().__init__(stencil_factory)
         self._locals = GFLocals.make_locals(quantity_factory)
         saturation_tables = get_saturation_vapor_pressure_table(stencil_factory)
-        self._preprocessing = GFPreprocessing(
-            stencil_factory, config, saturation_tables
-        )
+        self._preprocessing = GFPreprocessing(stencil_factory, config, saturation_tables)
 
     def __call__(self, state: PhysicsState) -> None:
         self._preprocessing(
@@ -81,9 +79,7 @@ class _GFPreprocessingSmokeDriver(NDSLRuntime):
         )
         # Consume this workspace output so DaCe retains the area-adjustment path
         # in the small smoke graph.
-        self._preprocessing._copy_2d(
-            input=self._locals.adjusted_area, output=state.grid_data.area
-        )
+        self._preprocessing._copy_2d(input=self._locals.adjusted_area, output=state.grid_data.area)
 
 
 def test_gf_preprocessing_smoke() -> None:
@@ -109,7 +105,5 @@ def test_gf_preprocessing_smoke() -> None:
     state.grid_data.convection_fraction.field[:] = 0.1
     state.surface.land_fraction.field[:] = 0.5
 
-    preprocessing_driver = _GFPreprocessingSmokeDriver(
-        stencil_factory, quantity_factory, config
-    )
+    preprocessing_driver = _GFPreprocessingSmokeDriver(stencil_factory, quantity_factory, config)
     preprocessing_driver(state)

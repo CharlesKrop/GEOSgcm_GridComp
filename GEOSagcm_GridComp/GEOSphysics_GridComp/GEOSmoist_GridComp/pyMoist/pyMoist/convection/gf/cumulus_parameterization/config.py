@@ -151,11 +151,7 @@ def check_config(config: CumulusParameterizationConfig) -> None:
         ("LIQ_ICE_NUMBER_CONC", config.internal.LIQ_ICE_NUMBER_CONC, 0),
         ("ADV_TRIGGER", config.triggers.ADV_TRIGGER, 0),
     )
-    failures = [
-        f"{name}={actual!r}: expected {expected!r}"
-        for name, actual, expected in expected_values
-        if actual != expected
-    ]
+    failures = [f"{name}={actual!r}: expected {expected!r}" for name, actual, expected in expected_values if actual != expected]
     if config.triggers.CONVECTION_TRACER == 1:
         failures.append("CONVECTION_TRACER=1: cold-pool tracer feedback is not implemented")
     if config.triggers.APPLY_SUB_MP == 1:
