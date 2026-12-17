@@ -14,8 +14,6 @@ class GFConfig:
 
     DTIME: Float
     """Convection alarm interval [s]."""
-    CONVECTION_TRACER: Int
-    """Enable the diagnostic convection tracer."""
     USE_PYMOIST_GF2020: Bool
     """Select the Python GF2020 implementation."""
     USE_GF2020: Int
@@ -24,16 +22,16 @@ class GFConfig:
     """Enable two-moment moisture in the convective plume."""
     ICE_FRACTION_POLYNOMIAL: Int
     """Select the temperature-dependent liquid/ice partitioning curve."""
+    SH_MD_DP: Bool
+    """Process shallow, mid, then deep plumes when true; otherwise shallow, deep, mid."""
+    SIGMA_DX: Float
+    """Reference grid spacing for the shared scale-dependence function [m]."""
+    SIGMA_EXP: Float
+    """Exponent for the shared scale-dependence function."""
     REPORT_GF_NEGATIVES: Bool
     """Report negative quantities after convection."""
-    GF_ENV_SETTING: str
-    """Environmental state source: CURRENT or DYNAMICS."""
-    ZERO_DIFF_LAND: Int
-    """Select legacy land treatment."""
-    ZERO_DIFF_VVEL: Int
-    """Select legacy vertical-velocity treatment."""
-    ZERO_DIFF_ENTR: Int
-    """Select legacy entrainment defaults."""
+    GF_ENV_SETTING: Int
+    """Environmental state source: 0 = current, 1 = dynamics."""
     ZERO_DIFF_TAU: Int
     """Select legacy timescale defaults."""
     ZERO_DIFF_VGRID: Int
@@ -55,20 +53,14 @@ class GFConfig:
     ENTR_SH: Float
     ENTR_MD: Float
     """Plume entrainment rates [m^-1]."""
-    MIN_ENTR_RATE: Float
-    """Minimum entrainment rate [m^-1]."""
     USE_TRACER_TRANSP: Int
     """Tracer transport selector."""
     USE_TRACER_SCAVEN: Int
     """Tracer scavenging selector."""
     USE_SCALE_DEP: Int
     """Scale-dependent convection selector."""
-    USE_MOMENTUM_TRANSP: Int
-    """Convective momentum transport selector."""
     DICYCLE: Int
     """Diurnal-cycle closure selector."""
-    AUTOCONV: Int
-    """Convective autoconversion scheme selector."""
     C0_DEEP: Float
     C0_SHAL: Float
     C0_MID: Float
@@ -91,76 +83,21 @@ class GFConfig:
 
     GF_MIN_AREA: Float
     """Area threshold used to adjust the effective convection area [m^2]."""
-    SGS_W_TIMESCALE: Float
-    """Subgrid vertical-velocity timescale factor."""
     TAU_DEEP: Float
     TAU_MID: Float
     """Deep and congestus convective timescale bounds [s]."""
-    FADJ_MASSFLX_DP: Float
-    FADJ_MASSFLX_SH: Float
-    FADJ_MASSFLX_MD: Float
-    """Plume mass-flux tuning factors."""
-    CLEV_GRID: Int
-    """Cloud-level grid selector."""
-    VERT_DISCR: Int
-    """Vertical discretization selector."""
-    USE_INV_LAYERS: Bool
-    """Enable inversion-layer capping for congestus clouds."""
-    USE_SMOOTH_TEND: Int
-    """Tendency smoothing selector."""
-    SATUR_CALC: Int
-    """Saturation calculation selector."""
     BC_METH: Int
     """Plume boundary-condition method."""
-    USE_REBCB: Int
-    """Enable rainfall evaporation below cloud base."""
-    LAMBAU_DEEP: Float
-    LAMBAU_MID: Float
-    LAMBAU_SHDN: Float
-    """Momentum transport parameters for deep, congestus, and shallow/downdraft plumes."""
-    MOIST_TRIGGER: Int
-    """Relative-humidity effect on the capping trigger."""
-    FRAC_MODIS: Int
-    """Use the MODIS/CALIPSO liquid-ice partition."""
-    EVAP_FIX: Int
-    """Limit total evaporation to available column rainfall."""
     AVE_LAYER_DP: Float
     AVE_LAYER_SH: Float
     AVE_LAYER_MD: Float
     """Source-layer averaging depths [hPa]."""
-    OUTPUT_SOUND: Int
-    """Sounding diagnostic output selector."""
-    USE_MEMORY: Int
-    """Cold-pool memory selector."""
-    TAU_OCEA_CP: Float
-    TAU_LAND_CP: Float
-    """Ocean and land cold-pool tracer decay times [s]."""
-    DOWNDRAFT: Bool
-    """Enable downdrafts."""
     USE_FLUX_FORM: Int
     """Tracer transport flux-form selector."""
     USE_TRACER_EVAP: Int
     """Enable tracer release by evaporation."""
-    APPLY_SUB_MP: Int
-    """Apply convective subsidence to grid-scale cloud fields."""
     ALP1: Float
     """Implicitness factor for cloud-fraction subsidence transport."""
-    LIGHTNING_DIAG: Int
-    """Lightning diagnostic selector."""
-    OVERSHOOT: Float
-    """Convective overshoot selector."""
-    USE_WETBULB: Int
-    """Enable wet-bulb downdraft formulation."""
-    MAX_TQ_TEND: Float
-    """Maximum temperature and moisture tendency [K day^-1]."""
-    BETA_SH: Float
-    """Shallow-plume profile parameter."""
-    USE_LINEAR_SUBCL_MF: Int
-    """Use linear subcloud mass fluxes."""
-    CAP_MAXS_DP: Float
-    CAP_MAXS_SH: Float
-    CAP_MAXS_MD: Float
-    """Maximum capping inversion depths [hPa]."""
     STOCH_TOP: Float
     STOCH_BOT: Float
     """Upper and lower bounds for stochastic convection."""
@@ -168,41 +105,6 @@ class GFConfig:
     """Enable stochastic convection."""
     USE_FCT: Int
     """Enable flux-corrected tracer transport."""
-    ADV_TRIGGER: Int
-    """Advanced convection trigger selector."""
-    USE_EXCESS_DP: Int
-    USE_EXCESS_SH: Int
-    USE_EXCESS_MD: Int
-    """Subgrid thermodynamic excess selectors by plume."""
-
-    HEI_DOWN_LAND_DP: Float
-    HEI_DOWN_LAND_SH: Float
-    HEI_DOWN_LAND_MD: Float
-    HEI_DOWN_OCEAN_DP: Float
-    HEI_DOWN_OCEAN_SH: Float
-    HEI_DOWN_OCEAN_MD: Float
-    """Normalized downdraft initiation heights."""
-    HEI_UPDF_LAND_DP: Float
-    HEI_UPDF_LAND_SH: Float
-    HEI_UPDF_LAND_MD: Float
-    HEI_UPDF_OCEAN_DP: Float
-    HEI_UPDF_OCEAN_SH: Float
-    HEI_UPDF_OCEAN_MD: Float
-    """Normalized updraft detrainment heights."""
-    MIN_EDT_LAND_DP: Float
-    MIN_EDT_LAND_SH: Float
-    MIN_EDT_LAND_MD: Float
-    MIN_EDT_OCEAN_DP: Float
-    MIN_EDT_OCEAN_SH: Float
-    MIN_EDT_OCEAN_MD: Float
-    """Minimum evaporative downdraft efficiencies."""
-    MAX_EDT_LAND_DP: Float
-    MAX_EDT_LAND_SH: Float
-    MAX_EDT_LAND_MD: Float
-    MAX_EDT_OCEAN_DP: Float
-    MAX_EDT_OCEAN_SH: Float
-    MAX_EDT_OCEAN_MD: Float
-    """Maximum evaporative downdraft efficiencies."""
     SCLM_DEEP: Float
     """Multiplier for deep convective cloud fraction."""
     FIX_CNV_CLOUD: Bool
@@ -226,18 +128,10 @@ def check_config(config: GFConfig) -> None:
 
     if config.USE_GF2020 != 1:
         failures.append(f"USE_GF2020={config.USE_GF2020}: the legacy GF scheme is not implemented")
-    if config.ADV_TRIGGER != 0:
-        failures.append(f"ADV_TRIGGER={config.ADV_TRIGGER}: advanced triggers are not implemented")
     if config.USE_CUP_2M_MOISTURE:
         failures.append("USE_CUP_2M_MOISTURE=True: two-moment plume microphysics is not implemented")
-    if config.CONVECTION_TRACER == 1:
-        failures.append("CONVECTION_TRACER=1: cold-pool tracer feedback is not implemented")
-    if config.APPLY_SUB_MP == 1:
-        failures.append("APPLY_SUB_MP=1: subsidence microphysics feedback is not implemented")
-    if config.OUTPUT_SOUND == 1:
-        failures.append("OUTPUT_SOUND=1: sounding output is not implemented")
-    if config.USE_WETBULB == 1:
-        failures.append("USE_WETBULB=1: wet-bulb downdraft calculations are not implemented")
+    if config.GF_ENV_SETTING not in (0, 1):
+        failures.append(f"GF_ENV_SETTING={config.GF_ENV_SETTING!r}: expected 0 (current) or 1 (dynamics)")
 
     if failures:
         raise NotImplementedError("Unsupported GF configuration:\n  - " + "\n  - ".join(failures))

@@ -35,7 +35,7 @@ class GF(NDSLRuntime):
             quantity_factory: Factory used to allocate workspace fields.
             config: GF interface configuration.
             number_of_tracers: Chemistry species count, or None if not yet supplied.
-            cumulus_parameterization_config: Scheme controls, or None to use Fortran defaults.
+            cumulus_parameterization_config: Scheme controls, or None to use Fortran module defaults without MAPL overrides.
         """
         super().__init__(stencil_factory)
 

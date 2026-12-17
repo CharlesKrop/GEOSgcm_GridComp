@@ -7,7 +7,6 @@ from ndsl.dsl.typing import Float, Int
 from pyMoist.convection_tracers import CONVECTION_TRACER_DIM
 
 PLUME_DIM = "gf_plume"
-NUMBER_OF_PLUMES = 3
 
 
 def _field(name: str, dims: list[str], units: str, dtype: type = Float) -> dataclasses.Field[Local]:

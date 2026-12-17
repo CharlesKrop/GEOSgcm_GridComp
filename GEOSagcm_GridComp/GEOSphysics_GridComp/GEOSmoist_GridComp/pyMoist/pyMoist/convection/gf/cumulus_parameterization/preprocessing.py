@@ -11,17 +11,18 @@ from ndsl.stencils.basic_operations_2d import copy_2d, set_value_2d
 
 from pyMoist.constants import MAPL_CP, MAPL_GRAV, MAPL_P00, MAPL_RGAS, MAPL_VIREPS
 from pyMoist.convection.gf.config import GFConfig
+from pyMoist.convection.gf.cumulus_parameterization import constants
+from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.locals import (
-    NUMBER_OF_PLUMES,
     CumulusParameterizationLocals,
     CumulusParameterizationTracerLocals,
     _field,
 )
 from pyMoist.convection_tracers import FloatField_ConvectionTracers
 
-FloatFieldIJPlume = Field[IJ, (Float, NUMBER_OF_PLUMES)]
-IntFieldIJPlume = Field[IJ, (Int, NUMBER_OF_PLUMES)]
-FloatFieldPlume = Field[IJK, (Float, NUMBER_OF_PLUMES)]
+FloatFieldIJPlume = Field[IJ, (Float, constants.NUMBER_OF_PLUMES)]
+IntFieldIJPlume = Field[IJ, (Int, constants.NUMBER_OF_PLUMES)]
+FloatFieldPlume = Field[IJK, (Float, constants.NUMBER_OF_PLUMES)]
 
 
 def _zero_integer(field: IntFieldIJ) -> None:
@@ -563,7 +564,7 @@ def _surface_scaling(
         vapor_fix: Output vapor correction factor.
         last_error: Output previous-error sentinel.
     """
-    from __externals__ import TINY
+    from __externals__ import CP, TINY, XLV
 
     with computation(FORWARD), interval(0, 1):
         out_pressure = pressure * 1.0e-2
@@ -573,8 +574,8 @@ def _surface_scaling(
         pqen = vapor.at(K=0)
         paph = 100.0 * out_pressure
         density = paph / (287.04 * (pten * (1.0 + 0.608 * pqen)))
-        sensible_flux = density * 1004.0 * heat_flux
-        latent_flux = density * 2.5e6 * moisture_flux
+        sensible_flux = density * CP * heat_flux
+        latent_flux = density * XLV * moisture_flux
         pahfs = -heat_flux * density * 1004.64
         pqhfl = -moisture_flux
         zkhvfl = (pahfs / 1004.64 + 0.608 * pten * pqhfl) / density
@@ -610,6 +611,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
+        scheme_config: CumulusParameterizationConfig,
         number_of_tracers: int | None,
     ) -> None:
         """Allocate scratch and construct pre-plume stencils.
@@ -618,14 +620,13 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             stencil_factory: Factory used to compile stencils.
             quantity_factory: Factory used to allocate scratch.
             config: GF interface settings.
+            scheme_config: GF2020 scheme controls.
             number_of_tracers: Number of chemistry species, or None if unavailable.
         """
         super().__init__(stencil_factory)
         self._locals = PrePlumeLocals.make_locals(quantity_factory)
         self._config = config
-        environment = config.GF_ENV_SETTING.rstrip()
-        if environment not in ("CURRENT", "DYNAMICS"):
-            raise ValueError(f"Unknown GF_ENV_SETTING: {config.GF_ENV_SETTING!r}")
+        self._scheme_config = scheme_config
         self._single_column = stencil_factory.grid_indexing.get_shape([I_DIM, J_DIM]) == (1, 1)
         self.single_column_stop = False
 
@@ -635,7 +636,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
                 "SINGLE_COLUMN": self._single_column,
-                "CONVECTION_TRACER": config.CONVECTION_TRACER,
+                "CONVECTION_TRACER": scheme_config.triggers.CONVECTION_TRACER,
             },
         )
 
@@ -653,8 +654,8 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             func=_environment,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
-                "DYNAMICS": config.GF_ENV_SETTING.rstrip() == "DYNAMICS",
-                "CONVECTION_TRACER": config.CONVECTION_TRACER,
+                "DYNAMICS": config.GF_ENV_SETTING == 1,
+                "CONVECTION_TRACER": scheme_config.triggers.CONVECTION_TRACER,
             },
         )
 
@@ -724,7 +725,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
                 compute_dims=[I_DIM, J_DIM, K_DIM],
                 externals={
                     "NUMBER_OF_TRACERS": number_of_tracers,
-                    "MIN_TRACER": Float(np.finfo(Float).tiny),
+                    "MIN_TRACER": scheme_config.internal.MIN_TRACER,
                 },
             )
             if number_of_tracers
@@ -734,13 +735,13 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         self._load_environment = stencil_factory.from_dims_halo(
             func=_load_environment,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"DTIME": config.DTIME, "APPLY_SUB_MP": config.APPLY_SUB_MP},
+            externals={"DTIME": config.DTIME, "APPLY_SUB_MP": scheme_config.triggers.APPLY_SUB_MP},
         )
 
         self._surface_scaling = stencil_factory.from_dims_halo(
             func=_surface_scaling,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"TINY": Float(np.finfo(Float).tiny)},
+            externals={"CP": constants.CP, "TINY": Float(np.finfo(Float).tiny), "XLV": constants.XLV},
         )
 
     def __call__(
@@ -1058,7 +1059,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             self._zero_real_plumes_3d(field=field)
 
         # Initialize subsidence microphysics arrays when enabled.
-        if self._config.APPLY_SUB_MP == 1:
+        if self._scheme_config.triggers.APPLY_SUB_MP == 1:
             for field in (
                 locals.plume_subsidence_ice,
                 locals.plume_subsidence_liquid,
@@ -1146,7 +1147,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
 
             # Environmental state settings (current vs. dynamics forcing).
             # Reconstruct pressure, mass, and heights for the dynamics state.
-            if self._config.GF_ENV_SETTING.rstrip() == "DYNAMICS":
+            if self._config.GF_ENV_SETTING == 1:
                 self._zero_surface_height(edge_height=locals.dynamics_edge_height)
                 self._dynamics_geometry(
                     p_interface=dynamics_input_p_interface,

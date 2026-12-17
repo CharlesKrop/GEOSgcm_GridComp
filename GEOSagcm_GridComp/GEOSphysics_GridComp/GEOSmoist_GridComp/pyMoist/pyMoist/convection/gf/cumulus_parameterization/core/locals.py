@@ -10,6 +10,7 @@ from pyMoist.convection_tracers import CONVECTION_TRACER_DIM
 IJ = [I_DIM, J_DIM]
 IJK = [I_DIM, J_DIM, K_DIM]
 ENSEMBLE_DIM = "gf_closure_ensemble"
+FORCING_ENSEMBLE_DIM = "gf_forcing_ensemble"
 SHALLOW_ENSEMBLE_DIM = "gf_shallow_closure_ensemble"
 TENDENCY_DIM = "gf_tendency_component"
 
@@ -109,6 +110,13 @@ class ModifiedEnvironmentLocals:
 class PlumeLocals:
     """Updraft and downdraft profiles for one plume."""
 
+    z_cloud_top_min: Local = _field("z_cloud_top_min", IJ, "m")
+    z_cloud_top_max: Local = _field("z_cloud_top_max", IJ, "m")
+    depth_min: Local = _field("depth_min", IJ, "m")
+    zkbmax: Local = _field("zkbmax", IJ, "m")
+    zcutdown: Local = _field("zcutdown", IJ, "m")
+    z_detr: Local = _field("z_detr", IJ, "m")
+    c0: Local = _field("c0", IJ, "m-1")
     zu: Local = _field("zu", IJK, "1")
     zd: Local = _field("zd", IJK, "1")
     xzu: Local = _field("xzu", IJK, "1")
@@ -209,7 +217,7 @@ class ClosureLocals:
     edtc: Local = _field("edtc", IJ, "1")
     xf_ens: Local = _field("xf_ens", [I_DIM, J_DIM, ENSEMBLE_DIM], "1")
     pr_ens: Local = _field("pr_ens", [I_DIM, J_DIM, ENSEMBLE_DIM], "1")
-    xff_mid: Local = _field("xff_mid", [I_DIM, J_DIM, ENSEMBLE_DIM], "1")
+    xff_mid: Local = _field("xff_mid", [I_DIM, J_DIM, FORCING_ENSEMBLE_DIM], "1")
     xff_shal: Local = _field("xff_shal", [I_DIM, J_DIM, SHALLOW_ENSEMBLE_DIM], "1")
 
 

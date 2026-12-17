@@ -6,10 +6,10 @@ from ndsl.dsl.typing import Float
 from ndsl.quantity.data_dimensions_field import DataDimensionsField
 
 from pyMoist.convection.gf.config import GFConfig
+from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig, check_config
 from pyMoist.convection.gf.cumulus_parameterization.core import CumulusParameterizationCore
 from pyMoist.convection.gf.cumulus_parameterization.locals import (
-    NUMBER_OF_PLUMES,
     PLUME_DIM,
     CumulusParameterizationLocals,
     CumulusParameterizationTracerLocals,
@@ -43,7 +43,7 @@ class CumulusParameterizationInterface(NDSLRuntime):
             quantity_factory: Factory used to allocate shared workspace.
             config: GF interface configuration.
             number_of_tracers: Chemistry species count, or None if not yet supplied.
-            cumulus_parameterization_config: Scheme controls, or None to use Fortran defaults.
+            cumulus_parameterization_config: Scheme controls, or None to use Fortran module defaults without MAPL overrides.
         """
         super().__init__(stencil_factory)
 
@@ -82,11 +82,15 @@ class CumulusParameterizationInterface(NDSLRuntime):
         self._tracer_locals = (
             CumulusParameterizationTracerLocals.make_locals(quantity_factory, data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers}) if number_of_tracers else None
         )
-        self._locals = CumulusParameterizationLocals.make_locals(quantity_factory, data_dimensions={PLUME_DIM: NUMBER_OF_PLUMES})
+        self._locals = CumulusParameterizationLocals.make_locals(quantity_factory, data_dimensions={PLUME_DIM: constants.NUMBER_OF_PLUMES})
 
-        self._preprocessing = CumulusParameterizationPreprocessing(stencil_factory, quantity_factory, config, number_of_tracers)
-        self._core = CumulusParameterizationCore(stencil_factory, quantity_factory, number_of_tracers)
-        self._postprocessing = CumulusParameterizationPostprocessing(stencil_factory, quantity_factory, config, number_of_tracers, cumulus_parameterization_config)
+        self._preprocessing = CumulusParameterizationPreprocessing(
+            stencil_factory, quantity_factory, config, cumulus_parameterization_config, number_of_tracers
+        )
+        self._core = CumulusParameterizationCore(stencil_factory, quantity_factory, config, cumulus_parameterization_config, number_of_tracers)
+        self._postprocessing = CumulusParameterizationPostprocessing(
+            stencil_factory, quantity_factory, config, cumulus_parameterization_config, number_of_tracers
+        )
 
     def __call__(
         self,

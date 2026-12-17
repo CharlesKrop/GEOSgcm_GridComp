@@ -1,6 +1,5 @@
 from typing import cast
 
-import numpy as np
 from ndsl import Local, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.gt4py import FORWARD, K, PARALLEL, computation, interval
@@ -95,8 +94,10 @@ def _aggregate_chemistry(
 
     with computation(PARALLEL), interval(...):
         if do_this_column == 1:
-            for species in range(NUMBER_OF_TRACERS):
+            species = 0
+            while species < NUMBER_OF_TRACERS:
                 source[0, 0, 0][species] = (deep[0, 0, 0][species] + mid[0, 0, 0][species] + shallow[0, 0, 0][species]) * vapor_fix
+                species = species + 1
 
 
 def _feedback_chemistry(
@@ -115,9 +116,11 @@ def _feedback_chemistry(
 
     with computation(PARALLEL), interval(...):
         if do_this_column == 1:
-            for species in range(NUMBER_OF_TRACERS):
+            species = 0
+            while species < NUMBER_OF_TRACERS:
                 value = tracers[0, 0, 0][species] + DTIME * source.at(K=k_end - K, ddim=[species])
                 tracers[0, 0, 0][species] = max(value, MIN_TRACER)
+                species = species + 1
 
 
 def _feedback_precipitation(
@@ -406,8 +409,8 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
+        scheme_config: CumulusParameterizationConfig,
         number_of_tracers: int | None,
-        cumulus_parameterization_config: CumulusParameterizationConfig,
     ) -> None:
         """Construct post-plume aggregation and feedback stencils.
 
@@ -415,12 +418,12 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             stencil_factory: Factory used to compile stencils.
             quantity_factory: Factory for consistency with the other phases.
             config: GF configuration.
+            scheme_config: GF2020 scheme controls.
             number_of_tracers: Number of chemistry species, or None when absent.
-            cumulus_parameterization_config: Scheme-level controls.
         """
         super().__init__(stencil_factory)
         self._config = config
-        self._cumulus_parameterization_config = cumulus_parameterization_config
+        self._scheme_config = scheme_config
         self._number_of_tracers = number_of_tracers
         saturation_tables = get_saturation_vapor_pressure_table(stencil_factory)
         self._esw = saturation_tables.esw
@@ -465,7 +468,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         self._plume_profiles = stencil_factory.from_dims_halo(
             func=_plume_profiles,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"DTIME": config.DTIME, "ZERO_DIFF_VVEL": config.ZERO_DIFF_VVEL},
+            externals={"DTIME": config.DTIME, "ZERO_DIFF_VVEL": scheme_config.triggers.ZERO_DIFF_VVEL},
         )
         self._set_value = stencil_factory.from_dims_halo(
             func=set_value,
@@ -488,7 +491,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                 externals={
                     "NUMBER_OF_TRACERS": number_of_tracers,
                     "DTIME": config.DTIME,
-                    "MIN_TRACER": Float(np.finfo(Float).tiny),
+                    "MIN_TRACER": scheme_config.internal.MIN_TRACER,
                 },
             )
 
@@ -635,7 +638,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             )
 
         # Accumulate momentum transport tendencies in deep, mid, shallow order.
-        if self._config.USE_MOMENTUM_TRANSP > 0:
+        if self._scheme_config.physics.USE_MOMENTUM_TRANSP > 0:
             for plume_field, source in (
                 (locals.plume_u_tendency, locals.source_u),
                 (locals.plume_v_tendency, locals.source_v),
@@ -682,7 +685,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                 )
 
         # Feedback tendencies to GEOS host model
-        if self._cumulus_parameterization_config.FEED_3DMODEL:
+        if self._scheme_config.internal.FEED_3DMODEL:
             # Basic precipitation & evaporative feedbacks, reversed to host order.
             self._feedback_precipitation(
                 do_this_column=locals.do_this_column,
@@ -708,7 +711,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             # Reset entrainment diagnostics and optionally vertical velocity.
             for entrainment in (entrainment_deep, entrainment_shallow, entrainment_mid):
                 self._set_value(field=entrainment, value=MAPL_UNDEF)
-            if self._config.ZERO_DIFF_VVEL == 1:
+            if self._scheme_config.triggers.ZERO_DIFF_VVEL == 1:
                 for velocity in (w_deep, w_shallow, w_mid):
                     self._set_value(field=velocity, value=MAPL_UNDEF)
 
