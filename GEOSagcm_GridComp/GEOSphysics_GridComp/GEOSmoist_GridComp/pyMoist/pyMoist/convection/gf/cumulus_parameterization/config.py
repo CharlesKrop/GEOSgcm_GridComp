@@ -150,18 +150,15 @@ def check_config(config: CumulusParameterizationConfig) -> None:
         ("MELT_GLAC", config.internal.MELT_GLAC, False),
         ("LIQ_ICE_NUMBER_CONC", config.internal.LIQ_ICE_NUMBER_CONC, 0),
         ("ADV_TRIGGER", config.triggers.ADV_TRIGGER, 0),
+        ("CONVECTION_TRACER", config.triggers.CONVECTION_TRACER, 0),
+        ("APPLY_SUB_MP", config.triggers.APPLY_SUB_MP, 0),
+        ("OUTPUT_SOUND", config.general.OUTPUT_SOUND, 0),
+        ("USE_WETBULB", config.triggers.USE_WETBULB, 0),
+        ("USE_RANDOM_NUM", config.triggers.USE_RANDOM_NUM, 0.0),
     )
     failures = [f"{name}={actual!r}: expected {expected!r}" for name, actual, expected in expected_values if actual != expected]
-    if config.triggers.CONVECTION_TRACER == 1:
-        failures.append("CONVECTION_TRACER=1: cold-pool tracer feedback is not implemented")
-    if config.triggers.APPLY_SUB_MP == 1:
-        failures.append("APPLY_SUB_MP=1: subsidence microphysics feedback is not implemented")
-    if config.general.OUTPUT_SOUND == 1:
-        failures.append("OUTPUT_SOUND=1: sounding output is not implemented")
-    if config.triggers.USE_WETBULB == 1:
-        failures.append("USE_WETBULB=1: wet-bulb downdraft calculations are not implemented")
-    if config.triggers.USE_RANDOM_NUM > 1.0e-6:
-        failures.append(f"USE_RANDOM_NUM={config.triggers.USE_RANDOM_NUM!r}: random plume perturbations are not implemented")
+    if config.general.CLEV_GRID not in (0, 1, 2):
+        failures.append(f"CLEV_GRID={config.general.CLEV_GRID}: expected 0, 1, or 2")
 
     if failures:
         raise NotImplementedError("Unsupported cumulus parameterization configuration:\n  - " + "\n  - ".join(failures))
