@@ -1,3 +1,5 @@
+from typing import Optional
+
 from ndsl import Local, NDSLRuntime, Quantity, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM
 from ndsl.dsl.gt4py import FORWARD, PARALLEL, computation, floor, interval, sqrt
@@ -297,7 +299,7 @@ class GFPreprocessing(NDSLRuntime):
         precipitable_water: Quantity,
         saturation_precipitable_water: Quantity,
         stochastic_multiplier: Local,
-        stochastic_multiplier_diagnostic: FloatFieldIJ,
+        stochastic_multiplier_diagnostic: Optional[FloatFieldIJ],
     ) -> None:
         """Prepare all fields required before the going to the GF2020 cumulus parameterization scheme.
 
@@ -362,7 +364,8 @@ class GFPreprocessing(NDSLRuntime):
                 saturation_precipitable_water=saturation_precipitable_water,
             )
             self._compute_stochastic_multiplier(stochastic_multiplier=stochastic_multiplier, t=t)
-            self._copy_2d(input=stochastic_multiplier, output=stochastic_multiplier_diagnostic)
+            if stochastic_multiplier_diagnostic is not None:
+                self._copy_2d(input=stochastic_multiplier, output=stochastic_multiplier_diagnostic)
 
             if self._config.USE_GF2020:
                 self._compute_vertical_velocity(
