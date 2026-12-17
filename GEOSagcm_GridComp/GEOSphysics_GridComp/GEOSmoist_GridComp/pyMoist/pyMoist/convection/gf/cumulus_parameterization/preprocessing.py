@@ -16,7 +16,6 @@ from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParamet
 from pyMoist.convection.gf.cumulus_parameterization.locals import (
     CumulusParameterizationLocals,
     CumulusParameterizationTracerLocals,
-    _field,
 )
 from pyMoist.convection_tracers import FloatField_ConvectionTracers
 
@@ -598,9 +597,30 @@ def _surface_scaling(
 class PrePlumeLocals(LocalState):
     """Scratch used only while preparing plume inputs."""
 
-    pbl_height: Local = _field("pbl_height", [I_DIM, J_DIM], "m")
-    tke: Local = _field("tke", [I_DIM, J_DIM, K_DIM], "m2 s-2")
-    precipitation_mixing_ratio: Local = _field("precipitation_mixing_ratio", [I_DIM, J_DIM, K_DIM], "kg kg-1")
+    pbl_height: Local = dataclasses.field(
+        metadata={
+            "name": "pbl_height",
+            "dims": [I_DIM, J_DIM],
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    tke: Local = dataclasses.field(
+        metadata={
+            "name": "tke",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "m2 s-2",
+            "dtype": Float,
+        }
+    )
+    precipitation_mixing_ratio: Local = dataclasses.field(
+        metadata={
+            "name": "precipitation_mixing_ratio",
+            "dims": [I_DIM, J_DIM, K_DIM],
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
 
 
 class CumulusParameterizationPreprocessing(NDSLRuntime):

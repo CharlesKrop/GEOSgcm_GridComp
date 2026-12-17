@@ -2,9 +2,8 @@ import dataclasses
 
 from ndsl import Local, LocalState
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.typing import Int
+from ndsl.dsl.typing import Float, Int
 
-from pyMoist.convection.gf.cumulus_parameterization.locals import _field
 from pyMoist.convection_tracers import CONVECTION_TRACER_DIM
 
 IJ = [I_DIM, J_DIM]
@@ -19,278 +18,1972 @@ TENDENCY_DIM = "gf_tendency_component"
 class EnvironmentLocals:
     """CUP_gf environment, including cloud-level and forced profiles."""
 
-    he: Local = _field("he", IJK, "J kg-1")
-    hes: Local = _field("hes", IJK, "J kg-1")
-    qes: Local = _field("qes", IJK, "kg kg-1")
-    z: Local = _field("z", IJK, "m")
-    heo: Local = _field("heo", IJK, "J kg-1")
-    heso: Local = _field("heso", IJK, "J kg-1")
-    qeso: Local = _field("qeso", IJK, "kg kg-1")
-    zo: Local = _field("zo", IJK, "m")
-    qes_cup: Local = _field("qes_cup", IJK, "kg kg-1")
-    q_cup: Local = _field("q_cup", IJK, "kg kg-1")
-    he_cup: Local = _field("he_cup", IJK, "J kg-1")
-    hes_cup: Local = _field("hes_cup", IJK, "J kg-1")
-    z_cup: Local = _field("z_cup", IJK, "m")
-    p_cup: Local = _field("p_cup", IJK, "hPa")
-    gamma_cup: Local = _field("gamma_cup", IJK, "1")
-    t_cup: Local = _field("t_cup", IJK, "K")
-    qeso_cup: Local = _field("qeso_cup", IJK, "kg kg-1")
-    qo_cup: Local = _field("qo_cup", IJK, "kg kg-1")
-    heo_cup: Local = _field("heo_cup", IJK, "J kg-1")
-    heso_cup: Local = _field("heso_cup", IJK, "J kg-1")
-    zo_cup: Local = _field("zo_cup", IJK, "m")
-    gammao_cup: Local = _field("gammao_cup", IJK, "1")
-    tn_cup: Local = _field("tn_cup", IJK, "K")
-    u_cup: Local = _field("u_cup", IJK, "m s-1")
-    v_cup: Local = _field("v_cup", IJK, "m s-1")
+    he: Local = dataclasses.field(
+        metadata={
+            "name": "he",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    hes: Local = dataclasses.field(
+        metadata={
+            "name": "hes",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    qes: Local = dataclasses.field(
+        metadata={
+            "name": "qes",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    z: Local = dataclasses.field(
+        metadata={
+            "name": "z",
+            "dims": IJK,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    heo: Local = dataclasses.field(
+        metadata={
+            "name": "heo",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    heso: Local = dataclasses.field(
+        metadata={
+            "name": "heso",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    qeso: Local = dataclasses.field(
+        metadata={
+            "name": "qeso",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    zo: Local = dataclasses.field(
+        metadata={
+            "name": "zo",
+            "dims": IJK,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    qes_cup: Local = dataclasses.field(
+        metadata={
+            "name": "qes_cup",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    q_cup: Local = dataclasses.field(
+        metadata={
+            "name": "q_cup",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    he_cup: Local = dataclasses.field(
+        metadata={
+            "name": "he_cup",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    hes_cup: Local = dataclasses.field(
+        metadata={
+            "name": "hes_cup",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    z_cup: Local = dataclasses.field(
+        metadata={
+            "name": "z_cup",
+            "dims": IJK,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    p_cup: Local = dataclasses.field(
+        metadata={
+            "name": "p_cup",
+            "dims": IJK,
+            "units": "hPa",
+            "dtype": Float,
+        }
+    )
+    gamma_cup: Local = dataclasses.field(
+        metadata={
+            "name": "gamma_cup",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    t_cup: Local = dataclasses.field(
+        metadata={
+            "name": "t_cup",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    qeso_cup: Local = dataclasses.field(
+        metadata={
+            "name": "qeso_cup",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    qo_cup: Local = dataclasses.field(
+        metadata={
+            "name": "qo_cup",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    heo_cup: Local = dataclasses.field(
+        metadata={
+            "name": "heo_cup",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    heso_cup: Local = dataclasses.field(
+        metadata={
+            "name": "heso_cup",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    zo_cup: Local = dataclasses.field(
+        metadata={
+            "name": "zo_cup",
+            "dims": IJK,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    gammao_cup: Local = dataclasses.field(
+        metadata={
+            "name": "gammao_cup",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    tn_cup: Local = dataclasses.field(
+        metadata={
+            "name": "tn_cup",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    u_cup: Local = dataclasses.field(
+        metadata={
+            "name": "u_cup",
+            "dims": IJK,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    v_cup: Local = dataclasses.field(
+        metadata={
+            "name": "v_cup",
+            "dims": IJK,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
 
 
 @dataclasses.dataclass
 class PlumeForcingLocals:
     """Driver-loop thermodynamic forcing and plume-specific surface excess."""
 
-    temperature: Local = _field("temperature", IJK, "K")
-    vapor: Local = _field("vapor", IJK, "kg kg-1")
-    boundary_layer_temperature: Local = _field("boundary_layer_temperature", IJK, "K")
-    boundary_layer_vapor: Local = _field("boundary_layer_vapor", IJK, "kg kg-1")
-    moist_static_energy_tendency: Local = _field("moist_static_energy_tendency", IJK, "J kg-1 s-1")
-    minimum_tendency: Local = _field("minimum_tendency", IJK, "1")
-    distance: Local = _field("distance", IJK, "1")
-    temperature_excess: Local = _field("temperature_excess", IJ, "K")
-    vapor_excess: Local = _field("vapor_excess", IJ, "kg kg-1")
-    timescale: Local = _field("timescale", IJ, "s")
+    temperature: Local = dataclasses.field(
+        metadata={
+            "name": "temperature",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    vapor: Local = dataclasses.field(
+        metadata={
+            "name": "vapor",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    boundary_layer_temperature: Local = dataclasses.field(
+        metadata={
+            "name": "boundary_layer_temperature",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    boundary_layer_vapor: Local = dataclasses.field(
+        metadata={
+            "name": "boundary_layer_vapor",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    moist_static_energy_tendency: Local = dataclasses.field(
+        metadata={
+            "name": "moist_static_energy_tendency",
+            "dims": IJK,
+            "units": "J kg-1 s-1",
+            "dtype": Float,
+        }
+    )
+    minimum_tendency: Local = dataclasses.field(
+        metadata={
+            "name": "minimum_tendency",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    distance: Local = dataclasses.field(
+        metadata={
+            "name": "distance",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    temperature_excess: Local = dataclasses.field(
+        metadata={
+            "name": "temperature_excess",
+            "dims": IJ,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    vapor_excess: Local = dataclasses.field(
+        metadata={
+            "name": "vapor_excess",
+            "dims": IJ,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    timescale: Local = dataclasses.field(
+        metadata={
+            "name": "timescale",
+            "dims": IJ,
+            "units": "s",
+            "dtype": Float,
+        }
+    )
 
 
 @dataclasses.dataclass
 class ModifiedEnvironmentLocals:
     """CUP_gf modified (x-prefixed) environment and cloud-level profiles."""
 
-    xhe: Local = _field("xhe", IJK, "J kg-1")
-    xhes: Local = _field("xhes", IJK, "J kg-1")
-    xqes: Local = _field("xqes", IJK, "kg kg-1")
-    xz: Local = _field("xz", IJK, "m")
-    xt: Local = _field("xt", IJK, "K")
-    xq: Local = _field("xq", IJK, "kg kg-1")
-    xqes_cup: Local = _field("xqes_cup", IJK, "kg kg-1")
-    xq_cup: Local = _field("xq_cup", IJK, "kg kg-1")
-    xhe_cup: Local = _field("xhe_cup", IJK, "J kg-1")
-    xhes_cup: Local = _field("xhes_cup", IJK, "J kg-1")
-    xz_cup: Local = _field("xz_cup", IJK, "m")
-    xt_cup: Local = _field("xt_cup", IJK, "K")
-    tn_x: Local = _field("tn_x", IJK, "K")
-    qo_x: Local = _field("qo_x", IJK, "kg kg-1")
-    qeso_x: Local = _field("qeso_x", IJK, "kg kg-1")
-    heo_x: Local = _field("heo_x", IJK, "J kg-1")
-    heso_x: Local = _field("heso_x", IJK, "J kg-1")
-    zo_cup_x: Local = _field("zo_cup_x", IJK, "m")
-    qeso_cup_x: Local = _field("qeso_cup_x", IJK, "kg kg-1")
-    qo_cup_x: Local = _field("qo_cup_x", IJK, "kg kg-1")
-    heo_cup_x: Local = _field("heo_cup_x", IJK, "J kg-1")
-    heso_cup_x: Local = _field("heso_cup_x", IJK, "J kg-1")
-    po_cup_x: Local = _field("po_cup_x", IJK, "hPa")
-    gammao_cup_x: Local = _field("gammao_cup_x", IJK, "1")
-    tn_cup_x: Local = _field("tn_cup_x", IJK, "K")
-    u_cup_x: Local = _field("u_cup_x", IJK, "m s-1")
-    v_cup_x: Local = _field("v_cup_x", IJK, "m s-1")
-    xhe_x: Local = _field("xhe_x", IJK, "J kg-1")
-    xhes_x: Local = _field("xhes_x", IJK, "J kg-1")
-    xt_x: Local = _field("xt_x", IJK, "K")
-    xq_x: Local = _field("xq_x", IJK, "kg kg-1")
-    xqes_x: Local = _field("xqes_x", IJK, "kg kg-1")
-    xqes_cup_x: Local = _field("xqes_cup_x", IJK, "kg kg-1")
-    xq_cup_x: Local = _field("xq_cup_x", IJK, "kg kg-1")
-    xhe_cup_x: Local = _field("xhe_cup_x", IJK, "J kg-1")
-    xhes_cup_x: Local = _field("xhes_cup_x", IJK, "J kg-1")
-    gamma_cup_x: Local = _field("gamma_cup_x", IJK, "1")
-    xt_cup_x: Local = _field("xt_cup_x", IJK, "K")
+    xhe: Local = dataclasses.field(
+        metadata={
+            "name": "xhe",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xhes: Local = dataclasses.field(
+        metadata={
+            "name": "xhes",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xqes: Local = dataclasses.field(
+        metadata={
+            "name": "xqes",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    xz: Local = dataclasses.field(
+        metadata={
+            "name": "xz",
+            "dims": IJK,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    xt: Local = dataclasses.field(
+        metadata={
+            "name": "xt",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    xq: Local = dataclasses.field(
+        metadata={
+            "name": "xq",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    xqes_cup: Local = dataclasses.field(
+        metadata={
+            "name": "xqes_cup",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    xq_cup: Local = dataclasses.field(
+        metadata={
+            "name": "xq_cup",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    xhe_cup: Local = dataclasses.field(
+        metadata={
+            "name": "xhe_cup",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xhes_cup: Local = dataclasses.field(
+        metadata={
+            "name": "xhes_cup",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xz_cup: Local = dataclasses.field(
+        metadata={
+            "name": "xz_cup",
+            "dims": IJK,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    xt_cup: Local = dataclasses.field(
+        metadata={
+            "name": "xt_cup",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    tn_x: Local = dataclasses.field(
+        metadata={
+            "name": "tn_x",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    qo_x: Local = dataclasses.field(
+        metadata={
+            "name": "qo_x",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    qeso_x: Local = dataclasses.field(
+        metadata={
+            "name": "qeso_x",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    heo_x: Local = dataclasses.field(
+        metadata={
+            "name": "heo_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    heso_x: Local = dataclasses.field(
+        metadata={
+            "name": "heso_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    zo_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "zo_cup_x",
+            "dims": IJK,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    qeso_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "qeso_cup_x",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    qo_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "qo_cup_x",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    heo_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "heo_cup_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    heso_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "heso_cup_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    po_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "po_cup_x",
+            "dims": IJK,
+            "units": "hPa",
+            "dtype": Float,
+        }
+    )
+    gammao_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "gammao_cup_x",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    tn_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "tn_cup_x",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    u_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "u_cup_x",
+            "dims": IJK,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    v_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "v_cup_x",
+            "dims": IJK,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    xhe_x: Local = dataclasses.field(
+        metadata={
+            "name": "xhe_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xhes_x: Local = dataclasses.field(
+        metadata={
+            "name": "xhes_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xt_x: Local = dataclasses.field(
+        metadata={
+            "name": "xt_x",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    xq_x: Local = dataclasses.field(
+        metadata={
+            "name": "xq_x",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    xqes_x: Local = dataclasses.field(
+        metadata={
+            "name": "xqes_x",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    xqes_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "xqes_cup_x",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    xq_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "xq_cup_x",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    xhe_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "xhe_cup_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xhes_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "xhes_cup_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    gamma_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "gamma_cup_x",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    xt_cup_x: Local = dataclasses.field(
+        metadata={
+            "name": "xt_cup_x",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
 
 
 @dataclasses.dataclass
 class PlumeLocals:
     """Updraft and downdraft profiles for one plume."""
 
-    z_cloud_top_min: Local = _field("z_cloud_top_min", IJ, "m")
-    z_cloud_top_max: Local = _field("z_cloud_top_max", IJ, "m")
-    depth_min: Local = _field("depth_min", IJ, "m")
-    zkbmax: Local = _field("zkbmax", IJ, "m")
-    zcutdown: Local = _field("zcutdown", IJ, "m")
-    z_detr: Local = _field("z_detr", IJ, "m")
-    c0: Local = _field("c0", IJ, "m-1")
-    zu: Local = _field("zu", IJK, "1")
-    zd: Local = _field("zd", IJK, "1")
-    xzu: Local = _field("xzu", IJK, "1")
-    xzd: Local = _field("xzd", IJK, "1")
-    hc: Local = _field("hc", IJK, "J kg-1")
-    hco: Local = _field("hco", IJK, "J kg-1")
-    xhc: Local = _field("xhc", IJK, "J kg-1")
-    hcdo: Local = _field("hcdo", IJK, "J kg-1")
-    dby: Local = _field("dby", IJK, "J kg-1")
-    dbyo: Local = _field("dbyo", IJK, "J kg-1")
-    dbydo: Local = _field("dbydo", IJK, "J kg-1")
-    xdby: Local = _field("xdby", IJK, "J kg-1")
-    hco_x: Local = _field("hco_x", IJK, "J kg-1")
-    dbyo_x: Local = _field("dbyo_x", IJK, "J kg-1")
-    qco: Local = _field("qco", IJK, "kg kg-1")
-    qcdo: Local = _field("qcdo", IJK, "kg kg-1")
-    qrcdo: Local = _field("qrcdo", IJK, "kg kg-1")
-    uc: Local = _field("uc", IJK, "m s-1")
-    vc: Local = _field("vc", IJK, "m s-1")
-    ucd: Local = _field("ucd", IJK, "m s-1")
-    vcd: Local = _field("vcd", IJK, "m s-1")
-    up_massentr: Local = _field("up_massentr", IJK, "1")
-    up_massdetr: Local = _field("up_massdetr", IJK, "1")
-    dd_massentr: Local = _field("dd_massentr", IJK, "1")
-    dd_massdetr: Local = _field("dd_massdetr", IJK, "1")
-    up_massentru: Local = _field("up_massentru", IJK, "1")
-    up_massdetru: Local = _field("up_massdetru", IJK, "1")
-    dd_massentru: Local = _field("dd_massentru", IJK, "1")
-    dd_massdetru: Local = _field("dd_massdetru", IJK, "1")
-    kb: Local = _field("kb", IJ, "1", Int)
-    kdet: Local = _field("kdet", IJ, "1", Int)
-    kzdown: Local = _field("kzdown", IJ, "1", Int)
-    start_level: Local = _field("start_level", IJ, "1", Int)
-    kbmax: Local = _field("kbmax", IJ, "1", Int)
-    ierr2: Local = _field("ierr2", IJ, "1", Int)
-    ierr3: Local = _field("ierr3", IJ, "1", Int)
-    ierr_2m_save: Local = _field("ierr_2m_save", IJ, "1", Int)
-    k_inv_layers: Local = _field("k_inv_layers", IJK, "1", Int)
+    z_cloud_top_min: Local = dataclasses.field(
+        metadata={
+            "name": "z_cloud_top_min",
+            "dims": IJ,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    z_cloud_top_max: Local = dataclasses.field(
+        metadata={
+            "name": "z_cloud_top_max",
+            "dims": IJ,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    depth_min: Local = dataclasses.field(
+        metadata={
+            "name": "depth_min",
+            "dims": IJ,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    zkbmax: Local = dataclasses.field(
+        metadata={
+            "name": "zkbmax",
+            "dims": IJ,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    zcutdown: Local = dataclasses.field(
+        metadata={
+            "name": "zcutdown",
+            "dims": IJ,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    z_detr: Local = dataclasses.field(
+        metadata={
+            "name": "z_detr",
+            "dims": IJ,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    c0: Local = dataclasses.field(
+        metadata={
+            "name": "c0",
+            "dims": IJ,
+            "units": "m-1",
+            "dtype": Float,
+        }
+    )
+    zu: Local = dataclasses.field(
+        metadata={
+            "name": "zu",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    zd: Local = dataclasses.field(
+        metadata={
+            "name": "zd",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    xzu: Local = dataclasses.field(
+        metadata={
+            "name": "xzu",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    xzd: Local = dataclasses.field(
+        metadata={
+            "name": "xzd",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    hc: Local = dataclasses.field(
+        metadata={
+            "name": "hc",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    hco: Local = dataclasses.field(
+        metadata={
+            "name": "hco",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xhc: Local = dataclasses.field(
+        metadata={
+            "name": "xhc",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    hcdo: Local = dataclasses.field(
+        metadata={
+            "name": "hcdo",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    dby: Local = dataclasses.field(
+        metadata={
+            "name": "dby",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    dbyo: Local = dataclasses.field(
+        metadata={
+            "name": "dbyo",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    dbydo: Local = dataclasses.field(
+        metadata={
+            "name": "dbydo",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xdby: Local = dataclasses.field(
+        metadata={
+            "name": "xdby",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    hco_x: Local = dataclasses.field(
+        metadata={
+            "name": "hco_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    dbyo_x: Local = dataclasses.field(
+        metadata={
+            "name": "dbyo_x",
+            "dims": IJK,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    qco: Local = dataclasses.field(
+        metadata={
+            "name": "qco",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    qcdo: Local = dataclasses.field(
+        metadata={
+            "name": "qcdo",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    qrcdo: Local = dataclasses.field(
+        metadata={
+            "name": "qrcdo",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    uc: Local = dataclasses.field(
+        metadata={
+            "name": "uc",
+            "dims": IJK,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    vc: Local = dataclasses.field(
+        metadata={
+            "name": "vc",
+            "dims": IJK,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    ucd: Local = dataclasses.field(
+        metadata={
+            "name": "ucd",
+            "dims": IJK,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    vcd: Local = dataclasses.field(
+        metadata={
+            "name": "vcd",
+            "dims": IJK,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    up_massentr: Local = dataclasses.field(
+        metadata={
+            "name": "up_massentr",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    up_massdetr: Local = dataclasses.field(
+        metadata={
+            "name": "up_massdetr",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dd_massentr: Local = dataclasses.field(
+        metadata={
+            "name": "dd_massentr",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dd_massdetr: Local = dataclasses.field(
+        metadata={
+            "name": "dd_massdetr",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    up_massentru: Local = dataclasses.field(
+        metadata={
+            "name": "up_massentru",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    up_massdetru: Local = dataclasses.field(
+        metadata={
+            "name": "up_massdetru",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dd_massentru: Local = dataclasses.field(
+        metadata={
+            "name": "dd_massentru",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dd_massdetru: Local = dataclasses.field(
+        metadata={
+            "name": "dd_massdetru",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    kb: Local = dataclasses.field(
+        metadata={
+            "name": "kb",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Int,
+        }
+    )
+    kdet: Local = dataclasses.field(
+        metadata={
+            "name": "kdet",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Int,
+        }
+    )
+    kzdown: Local = dataclasses.field(
+        metadata={
+            "name": "kzdown",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Int,
+        }
+    )
+    start_level: Local = dataclasses.field(
+        metadata={
+            "name": "start_level",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Int,
+        }
+    )
+    kbmax: Local = dataclasses.field(
+        metadata={
+            "name": "kbmax",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Int,
+        }
+    )
+    ierr2: Local = dataclasses.field(
+        metadata={
+            "name": "ierr2",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Int,
+        }
+    )
+    ierr3: Local = dataclasses.field(
+        metadata={
+            "name": "ierr3",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Int,
+        }
+    )
+    ierr_2m_save: Local = dataclasses.field(
+        metadata={
+            "name": "ierr_2m_save",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Int,
+        }
+    )
+    k_inv_layers: Local = dataclasses.field(
+        metadata={
+            "name": "k_inv_layers",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Int,
+        }
+    )
 
 
 @dataclasses.dataclass
 class ClosureLocals:
     """Column work functions, closure and cloud-base quantities."""
 
-    edt: Local = _field("edt", IJ, "1")
-    edtx: Local = _field("edtx", IJ, "1")
-    aa0: Local = _field("aa0", IJ, "1")
-    aa1: Local = _field("aa1", IJ, "1")
-    aa2: Local = _field("aa2", IJ, "1")
-    aa3: Local = _field("aa3", IJ, "1")
-    xaa0: Local = _field("xaa0", IJ, "1")
-    xaa0_x: Local = _field("xaa0_x", IJ, "1")
-    hkb: Local = _field("hkb", IJ, "J kg-1")
-    hkbo: Local = _field("hkbo", IJ, "J kg-1")
-    xhkb: Local = _field("xhkb", IJ, "J kg-1")
-    hkbo_x: Local = _field("hkbo_x", IJ, "J kg-1")
-    qkb: Local = _field("qkb", IJ, "kg kg-1")
-    pwevo: Local = _field("pwevo", IJ, "1")
-    bu: Local = _field("bu", IJ, "1")
-    bud: Local = _field("bud", IJ, "1")
-    cap_max: Local = _field("cap_max", IJ, "hPa")
-    cap_max_increment: Local = _field("cap_max_increment", IJ, "hPa")
-    psum: Local = _field("psum", IJ, "1")
-    psumh: Local = _field("psumh", IJ, "1")
-    sigd: Local = _field("sigd", IJ, "1")
-    mconv: Local = _field("mconv", IJ, "1")
-    aa0_bl: Local = _field("aa0_bl", IJ, "1")
-    aa1_bl: Local = _field("aa1_bl", IJ, "1")
-    tau_bl: Local = _field("tau_bl", IJ, "s")
-    tau_ecmwf: Local = _field("tau_ecmwf", IJ, "s")
-    wmean: Local = _field("wmean", IJ, "m s-1")
-    aa1_fa: Local = _field("aa1_fa", IJ, "1")
-    aa1_tmp: Local = _field("aa1_tmp", IJ, "1")
-    cin0: Local = _field("cin0", IJ, "1")
-    cin1: Local = _field("cin1", IJ, "1")
-    edtmax: Local = _field("edtmax", IJ, "1")
-    edtmin: Local = _field("edtmin", IJ, "1")
-    aa1_lift: Local = _field("aa1_lift", IJ, "1")
-    aa_tmp: Local = _field("aa_tmp", IJ, "1")
-    aa_ini: Local = _field("aa_ini", IJ, "1")
-    aa_adv: Local = _field("aa_adv", IJ, "1")
-    daa_adv_dt: Local = _field("daa_adv_dt", IJ, "s-1")
-    xk_x: Local = _field("xk_x", IJ, "1")
-    xf_dicycle: Local = _field("xf_dicycle", IJ, "1")
-    mbdt: Local = _field("mbdt", IJ, "1")
-    vvel1d: Local = _field("vvel1d", IJ, "m s-1")
-    x_add_buoy: Local = _field("x_add_buoy", IJ, "1")
-    lambau_dn: Local = _field("lambau_dn", IJ, "1")
-    lambau_dp: Local = _field("lambau_dp", IJ, "1")
-    q_wetbulb: Local = _field("q_wetbulb", IJ, "kg kg-1")
-    t_wetbulb: Local = _field("t_wetbulb", IJ, "K")
-    p_cwv_ave: Local = _field("p_cwv_ave", IJ, "1")
-    cape: Local = _field("cape", IJ, "J kg-1")
-    depth_neg_buoy: Local = _field("depth_neg_buoy", IJ, "m")
-    frh_bcon: Local = _field("frh_bcon", IJ, "1")
-    check_sig: Local = _field("check_sig", IJ, "1")
-    random: Local = _field("random", IJ, "1")
-    edtc: Local = _field("edtc", IJ, "1")
-    xf_ens: Local = _field("xf_ens", [I_DIM, J_DIM, ENSEMBLE_DIM], "1")
-    pr_ens: Local = _field("pr_ens", [I_DIM, J_DIM, ENSEMBLE_DIM], "1")
-    xff_mid: Local = _field("xff_mid", [I_DIM, J_DIM, FORCING_ENSEMBLE_DIM], "1")
-    xff_shal: Local = _field("xff_shal", [I_DIM, J_DIM, SHALLOW_ENSEMBLE_DIM], "1")
+    edt: Local = dataclasses.field(
+        metadata={
+            "name": "edt",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    edtx: Local = dataclasses.field(
+        metadata={
+            "name": "edtx",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa0: Local = dataclasses.field(
+        metadata={
+            "name": "aa0",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa1: Local = dataclasses.field(
+        metadata={
+            "name": "aa1",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa2: Local = dataclasses.field(
+        metadata={
+            "name": "aa2",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa3: Local = dataclasses.field(
+        metadata={
+            "name": "aa3",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    xaa0: Local = dataclasses.field(
+        metadata={
+            "name": "xaa0",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    xaa0_x: Local = dataclasses.field(
+        metadata={
+            "name": "xaa0_x",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    hkb: Local = dataclasses.field(
+        metadata={
+            "name": "hkb",
+            "dims": IJ,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    hkbo: Local = dataclasses.field(
+        metadata={
+            "name": "hkbo",
+            "dims": IJ,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    xhkb: Local = dataclasses.field(
+        metadata={
+            "name": "xhkb",
+            "dims": IJ,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    hkbo_x: Local = dataclasses.field(
+        metadata={
+            "name": "hkbo_x",
+            "dims": IJ,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    qkb: Local = dataclasses.field(
+        metadata={
+            "name": "qkb",
+            "dims": IJ,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    pwevo: Local = dataclasses.field(
+        metadata={
+            "name": "pwevo",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    bu: Local = dataclasses.field(
+        metadata={
+            "name": "bu",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    bud: Local = dataclasses.field(
+        metadata={
+            "name": "bud",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    cap_max: Local = dataclasses.field(
+        metadata={
+            "name": "cap_max",
+            "dims": IJ,
+            "units": "hPa",
+            "dtype": Float,
+        }
+    )
+    cap_max_increment: Local = dataclasses.field(
+        metadata={
+            "name": "cap_max_increment",
+            "dims": IJ,
+            "units": "hPa",
+            "dtype": Float,
+        }
+    )
+    psum: Local = dataclasses.field(
+        metadata={
+            "name": "psum",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    psumh: Local = dataclasses.field(
+        metadata={
+            "name": "psumh",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    sigd: Local = dataclasses.field(
+        metadata={
+            "name": "sigd",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    mconv: Local = dataclasses.field(
+        metadata={
+            "name": "mconv",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa0_bl: Local = dataclasses.field(
+        metadata={
+            "name": "aa0_bl",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa1_bl: Local = dataclasses.field(
+        metadata={
+            "name": "aa1_bl",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    tau_bl: Local = dataclasses.field(
+        metadata={
+            "name": "tau_bl",
+            "dims": IJ,
+            "units": "s",
+            "dtype": Float,
+        }
+    )
+    tau_ecmwf: Local = dataclasses.field(
+        metadata={
+            "name": "tau_ecmwf",
+            "dims": IJ,
+            "units": "s",
+            "dtype": Float,
+        }
+    )
+    wmean: Local = dataclasses.field(
+        metadata={
+            "name": "wmean",
+            "dims": IJ,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    aa1_fa: Local = dataclasses.field(
+        metadata={
+            "name": "aa1_fa",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa1_tmp: Local = dataclasses.field(
+        metadata={
+            "name": "aa1_tmp",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    cin0: Local = dataclasses.field(
+        metadata={
+            "name": "cin0",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    cin1: Local = dataclasses.field(
+        metadata={
+            "name": "cin1",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    edtmax: Local = dataclasses.field(
+        metadata={
+            "name": "edtmax",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    edtmin: Local = dataclasses.field(
+        metadata={
+            "name": "edtmin",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa1_lift: Local = dataclasses.field(
+        metadata={
+            "name": "aa1_lift",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa_tmp: Local = dataclasses.field(
+        metadata={
+            "name": "aa_tmp",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa_ini: Local = dataclasses.field(
+        metadata={
+            "name": "aa_ini",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa_adv: Local = dataclasses.field(
+        metadata={
+            "name": "aa_adv",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    daa_adv_dt: Local = dataclasses.field(
+        metadata={
+            "name": "daa_adv_dt",
+            "dims": IJ,
+            "units": "s-1",
+            "dtype": Float,
+        }
+    )
+    xk_x: Local = dataclasses.field(
+        metadata={
+            "name": "xk_x",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    xf_dicycle: Local = dataclasses.field(
+        metadata={
+            "name": "xf_dicycle",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    mbdt: Local = dataclasses.field(
+        metadata={
+            "name": "mbdt",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    vvel1d: Local = dataclasses.field(
+        metadata={
+            "name": "vvel1d",
+            "dims": IJ,
+            "units": "m s-1",
+            "dtype": Float,
+        }
+    )
+    x_add_buoy: Local = dataclasses.field(
+        metadata={
+            "name": "x_add_buoy",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    lambau_dn: Local = dataclasses.field(
+        metadata={
+            "name": "lambau_dn",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    lambau_dp: Local = dataclasses.field(
+        metadata={
+            "name": "lambau_dp",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    q_wetbulb: Local = dataclasses.field(
+        metadata={
+            "name": "q_wetbulb",
+            "dims": IJ,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    t_wetbulb: Local = dataclasses.field(
+        metadata={
+            "name": "t_wetbulb",
+            "dims": IJ,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    p_cwv_ave: Local = dataclasses.field(
+        metadata={
+            "name": "p_cwv_ave",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    cape: Local = dataclasses.field(
+        metadata={
+            "name": "cape",
+            "dims": IJ,
+            "units": "J kg-1",
+            "dtype": Float,
+        }
+    )
+    depth_neg_buoy: Local = dataclasses.field(
+        metadata={
+            "name": "depth_neg_buoy",
+            "dims": IJ,
+            "units": "m",
+            "dtype": Float,
+        }
+    )
+    frh_bcon: Local = dataclasses.field(
+        metadata={
+            "name": "frh_bcon",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    check_sig: Local = dataclasses.field(
+        metadata={
+            "name": "check_sig",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    random: Local = dataclasses.field(
+        metadata={
+            "name": "random",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    edtc: Local = dataclasses.field(
+        metadata={
+            "name": "edtc",
+            "dims": IJ,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    xf_ens: Local = dataclasses.field(
+        metadata={
+            "name": "xf_ens",
+            "dims": [I_DIM, J_DIM, ENSEMBLE_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    pr_ens: Local = dataclasses.field(
+        metadata={
+            "name": "pr_ens",
+            "dims": [I_DIM, J_DIM, ENSEMBLE_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    xff_mid: Local = dataclasses.field(
+        metadata={
+            "name": "xff_mid",
+            "dims": [I_DIM, J_DIM, FORCING_ENSEMBLE_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    xff_shal: Local = dataclasses.field(
+        metadata={
+            "name": "xff_shal",
+            "dims": [I_DIM, J_DIM, SHALLOW_ENSEMBLE_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
 
 
 @dataclasses.dataclass
 class TransportLocals:
     """CUP_gf transport, precipitation and two-moment work profiles."""
 
-    mentrd_rate: Local = _field("mentrd_rate", IJK, "1")
-    hcot: Local = _field("hcot", IJK, "1")
-    evap_bcb: Local = _field("evap_bcb", IJK, "1")
-    clw_all: Local = _field("clw_all", IJK, "kg kg-1")
-    cupclw: Local = _field("cupclw", IJK, "kg kg-1")
-    pwo_eff: Local = _field("pwo_eff", IJK, "1")
-    cd: Local = _field("cd", IJK, "1")
-    cdd: Local = _field("cdd", IJK, "1")
-    dellah: Local = _field("dellah", IJK, "1")
-    dellaq: Local = _field("dellaq", IJK, "1")
-    dellat: Local = _field("dellat", IJK, "1")
-    dellaqc: Local = _field("dellaqc", IJK, "1")
-    dsubq: Local = _field("dsubq", IJK, "1")
-    dsubh: Local = _field("dsubh", IJK, "1")
-    dellabuoy: Local = _field("dellabuoy", IJK, "1")
-    dellu: Local = _field("dellu", IJK, "1")
-    dellv: Local = _field("dellv", IJK, "1")
-    subten_h: Local = _field("subten_h", IJK, "1")
-    subten_q: Local = _field("subten_q", IJK, "1")
-    subten_t: Local = _field("subten_t", IJK, "1")
-    dtempdz: Local = _field("dtempdz", IJK, "K m-1")
-    tempco: Local = _field("tempco", IJK, "K")
-    tempcdo: Local = _field("tempcdo", IJK, "K")
-    p_liq_ice: Local = _field("p_liq_ice", IJK, "1")
-    p_liq_eff: Local = _field("p_liq_eff", IJK, "1")
-    pice_cloud_eff: Local = _field("pice_cloud_eff", IJK, "1")
-    melting_layer: Local = _field("melting_layer", IJK, "1")
-    melting: Local = _field("melting", IJK, "1")
-    c1d: Local = _field("c1d", IJK, "1")
-    prec_flx: Local = _field("prec_flx", IJK, "1")
-    evap_flx: Local = _field("evap_flx", IJK, "1")
-    qrr: Local = _field("qrr", IJK, "kg kg-1")
-    massflx: Local = _field("massflx", IJK, "1")
-    zenv: Local = _field("zenv", IJK, "1")
-    rho_hydr: Local = _field("rho_hydr", IJK, "kg m-3")
-    alpha_h: Local = _field("alpha_h", IJK, "1")
-    alpha_q: Local = _field("alpha_q", IJK, "1")
-    dtdt: Local = _field("dtdt", IJK, "K s-1")
-    dqdt: Local = _field("dqdt", IJK, "kg kg-1 s-1")
-    dellampqi: Local = _field("dellampqi", IJK, "1")
-    dellampql: Local = _field("dellampql", IJK, "1")
-    dellampcf: Local = _field("dellampcf", IJK, "1")
-    pice_2m: Local = _field("pice_2m", IJK, "1")
-    qliq_up_2m: Local = _field("qliq_up_2m", IJK, "kg kg-1")
-    qice_up_2m: Local = _field("qice_up_2m", IJK, "kg kg-1")
-    nliq_up_2m: Local = _field("nliq_up_2m", IJK, "1")
-    nice_up_2m: Local = _field("nice_up_2m", IJK, "1")
-    dellanliq_2m: Local = _field("dellanliq_2m", IJK, "1")
-    dellaqliq_2m: Local = _field("dellaqliq_2m", IJK, "1")
-    dellanice_2m: Local = _field("dellanice_2m", IJK, "1")
-    dellaqice_2m: Local = _field("dellaqice_2m", IJK, "1")
-    nact_up_m3_2m: Local = _field("nact_up_m3_2m", IJK, "m-3")
-    dummy1: Local = _field("dummy1", IJK, "1")
-    dummy2: Local = _field("dummy2", IJK, "1")
-    aa: Local = _field("aa", IJK, "1")
-    bb: Local = _field("bb", IJK, "1")
-    cc: Local = _field("cc", IJK, "1")
-    ddu: Local = _field("ddu", IJK, "1")
-    ddv: Local = _field("ddv", IJK, "1")
-    ddh: Local = _field("ddh", IJK, "1")
-    ddq: Local = _field("ddq", IJK, "1")
-    fp: Local = _field("fp", IJK, "1")
-    fm: Local = _field("fm", IJK, "1")
-    dd: Local = _field("dd", IJK, "1")
-    tend2d: Local = _field("tend2d", [I_DIM, J_DIM, K_DIM, TENDENCY_DIM], "1")
-    tend1d: Local = _field("tend1d", [I_DIM, J_DIM, TENDENCY_DIM], "1")
+    mentrd_rate: Local = dataclasses.field(
+        metadata={
+            "name": "mentrd_rate",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    hcot: Local = dataclasses.field(
+        metadata={
+            "name": "hcot",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    evap_bcb: Local = dataclasses.field(
+        metadata={
+            "name": "evap_bcb",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    clw_all: Local = dataclasses.field(
+        metadata={
+            "name": "clw_all",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    cupclw: Local = dataclasses.field(
+        metadata={
+            "name": "cupclw",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    pwo_eff: Local = dataclasses.field(
+        metadata={
+            "name": "pwo_eff",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    cd: Local = dataclasses.field(
+        metadata={
+            "name": "cd",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    cdd: Local = dataclasses.field(
+        metadata={
+            "name": "cdd",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellah: Local = dataclasses.field(
+        metadata={
+            "name": "dellah",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellaq: Local = dataclasses.field(
+        metadata={
+            "name": "dellaq",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellat: Local = dataclasses.field(
+        metadata={
+            "name": "dellat",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellaqc: Local = dataclasses.field(
+        metadata={
+            "name": "dellaqc",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dsubq: Local = dataclasses.field(
+        metadata={
+            "name": "dsubq",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dsubh: Local = dataclasses.field(
+        metadata={
+            "name": "dsubh",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellabuoy: Local = dataclasses.field(
+        metadata={
+            "name": "dellabuoy",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellu: Local = dataclasses.field(
+        metadata={
+            "name": "dellu",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellv: Local = dataclasses.field(
+        metadata={
+            "name": "dellv",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    subten_h: Local = dataclasses.field(
+        metadata={
+            "name": "subten_h",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    subten_q: Local = dataclasses.field(
+        metadata={
+            "name": "subten_q",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    subten_t: Local = dataclasses.field(
+        metadata={
+            "name": "subten_t",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dtempdz: Local = dataclasses.field(
+        metadata={
+            "name": "dtempdz",
+            "dims": IJK,
+            "units": "K m-1",
+            "dtype": Float,
+        }
+    )
+    tempco: Local = dataclasses.field(
+        metadata={
+            "name": "tempco",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    tempcdo: Local = dataclasses.field(
+        metadata={
+            "name": "tempcdo",
+            "dims": IJK,
+            "units": "K",
+            "dtype": Float,
+        }
+    )
+    p_liq_ice: Local = dataclasses.field(
+        metadata={
+            "name": "p_liq_ice",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    p_liq_eff: Local = dataclasses.field(
+        metadata={
+            "name": "p_liq_eff",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    pice_cloud_eff: Local = dataclasses.field(
+        metadata={
+            "name": "pice_cloud_eff",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    melting_layer: Local = dataclasses.field(
+        metadata={
+            "name": "melting_layer",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    melting: Local = dataclasses.field(
+        metadata={
+            "name": "melting",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    c1d: Local = dataclasses.field(
+        metadata={
+            "name": "c1d",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    prec_flx: Local = dataclasses.field(
+        metadata={
+            "name": "prec_flx",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    evap_flx: Local = dataclasses.field(
+        metadata={
+            "name": "evap_flx",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    qrr: Local = dataclasses.field(
+        metadata={
+            "name": "qrr",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    massflx: Local = dataclasses.field(
+        metadata={
+            "name": "massflx",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    zenv: Local = dataclasses.field(
+        metadata={
+            "name": "zenv",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    rho_hydr: Local = dataclasses.field(
+        metadata={
+            "name": "rho_hydr",
+            "dims": IJK,
+            "units": "kg m-3",
+            "dtype": Float,
+        }
+    )
+    alpha_h: Local = dataclasses.field(
+        metadata={
+            "name": "alpha_h",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    alpha_q: Local = dataclasses.field(
+        metadata={
+            "name": "alpha_q",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dtdt: Local = dataclasses.field(
+        metadata={
+            "name": "dtdt",
+            "dims": IJK,
+            "units": "K s-1",
+            "dtype": Float,
+        }
+    )
+    dqdt: Local = dataclasses.field(
+        metadata={
+            "name": "dqdt",
+            "dims": IJK,
+            "units": "kg kg-1 s-1",
+            "dtype": Float,
+        }
+    )
+    dellampqi: Local = dataclasses.field(
+        metadata={
+            "name": "dellampqi",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellampql: Local = dataclasses.field(
+        metadata={
+            "name": "dellampql",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellampcf: Local = dataclasses.field(
+        metadata={
+            "name": "dellampcf",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    pice_2m: Local = dataclasses.field(
+        metadata={
+            "name": "pice_2m",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    qliq_up_2m: Local = dataclasses.field(
+        metadata={
+            "name": "qliq_up_2m",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    qice_up_2m: Local = dataclasses.field(
+        metadata={
+            "name": "qice_up_2m",
+            "dims": IJK,
+            "units": "kg kg-1",
+            "dtype": Float,
+        }
+    )
+    nliq_up_2m: Local = dataclasses.field(
+        metadata={
+            "name": "nliq_up_2m",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    nice_up_2m: Local = dataclasses.field(
+        metadata={
+            "name": "nice_up_2m",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellanliq_2m: Local = dataclasses.field(
+        metadata={
+            "name": "dellanliq_2m",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellaqliq_2m: Local = dataclasses.field(
+        metadata={
+            "name": "dellaqliq_2m",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellanice_2m: Local = dataclasses.field(
+        metadata={
+            "name": "dellanice_2m",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dellaqice_2m: Local = dataclasses.field(
+        metadata={
+            "name": "dellaqice_2m",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    nact_up_m3_2m: Local = dataclasses.field(
+        metadata={
+            "name": "nact_up_m3_2m",
+            "dims": IJK,
+            "units": "m-3",
+            "dtype": Float,
+        }
+    )
+    dummy1: Local = dataclasses.field(
+        metadata={
+            "name": "dummy1",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dummy2: Local = dataclasses.field(
+        metadata={
+            "name": "dummy2",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    aa: Local = dataclasses.field(
+        metadata={
+            "name": "aa",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    bb: Local = dataclasses.field(
+        metadata={
+            "name": "bb",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    cc: Local = dataclasses.field(
+        metadata={
+            "name": "cc",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    ddu: Local = dataclasses.field(
+        metadata={
+            "name": "ddu",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    ddv: Local = dataclasses.field(
+        metadata={
+            "name": "ddv",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    ddh: Local = dataclasses.field(
+        metadata={
+            "name": "ddh",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    ddq: Local = dataclasses.field(
+        metadata={
+            "name": "ddq",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    fp: Local = dataclasses.field(
+        metadata={
+            "name": "fp",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    fm: Local = dataclasses.field(
+        metadata={
+            "name": "fm",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dd: Local = dataclasses.field(
+        metadata={
+            "name": "dd",
+            "dims": IJK,
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    tend2d: Local = dataclasses.field(
+        metadata={
+            "name": "tend2d",
+            "dims": [I_DIM, J_DIM, K_DIM, TENDENCY_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    tend1d: Local = dataclasses.field(
+        metadata={
+            "name": "tend1d",
+            "dims": [I_DIM, J_DIM, TENDENCY_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
 
 
 @dataclasses.dataclass
@@ -309,28 +2002,203 @@ class CumulusParameterizationCoreLocals(LocalState):
 class CumulusParameterizationCoreTracerLocals(LocalState):
     """CUP_gf chemistry work arrays for a single plume."""
 
-    cloud_levels: Local = _field("cloud_levels", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    updraft: Local = _field("updraft", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    downdraft: Local = _field("downdraft", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    precipitation_updraft: Local = _field("precipitation_updraft", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    precipitation_downdraft: Local = _field("precipitation_downdraft", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    total_precipitation_updraft: Local = _field("total_precipitation_updraft", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    total_precipitation_downdraft: Local = _field("total_precipitation_downdraft", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    flux_input: Local = _field("flux_input", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    subsidence_tendency: Local = _field("subsidence_tendency", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    downdraft_tendency: Local = _field("downdraft_tendency", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    updated_downdraft_tendency: Local = _field("updated_downdraft_tendency", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    environment_difference: Local = _field("environment_difference", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    flux_positive: Local = _field("flux_positive", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    flux_negative: Local = _field("flux_negative", [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM], "1")
-    minimum_tendency: Local = _field("minimum_tendency", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    dummy: Local = _field("dummy", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    delta_updraft: Local = _field("delta_updraft", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    delta_downdraft: Local = _field("delta_downdraft", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    environment_subsidence: Local = _field("environment_subsidence", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    output: Local = _field("output", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    evaporation: Local = _field("evaporation", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    wet_deposition: Local = _field("wet_deposition", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    scratch: Local = _field("scratch", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    scratch2: Local = _field("scratch2", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
-    residual: Local = _field("residual", [I_DIM, J_DIM, CONVECTION_TRACER_DIM], "1")
+    cloud_levels: Local = dataclasses.field(
+        metadata={
+            "name": "cloud_levels",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    updraft: Local = dataclasses.field(
+        metadata={
+            "name": "updraft",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    downdraft: Local = dataclasses.field(
+        metadata={
+            "name": "downdraft",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    precipitation_updraft: Local = dataclasses.field(
+        metadata={
+            "name": "precipitation_updraft",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    precipitation_downdraft: Local = dataclasses.field(
+        metadata={
+            "name": "precipitation_downdraft",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    total_precipitation_updraft: Local = dataclasses.field(
+        metadata={
+            "name": "total_precipitation_updraft",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    total_precipitation_downdraft: Local = dataclasses.field(
+        metadata={
+            "name": "total_precipitation_downdraft",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    flux_input: Local = dataclasses.field(
+        metadata={
+            "name": "flux_input",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    subsidence_tendency: Local = dataclasses.field(
+        metadata={
+            "name": "subsidence_tendency",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    downdraft_tendency: Local = dataclasses.field(
+        metadata={
+            "name": "downdraft_tendency",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    updated_downdraft_tendency: Local = dataclasses.field(
+        metadata={
+            "name": "updated_downdraft_tendency",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    environment_difference: Local = dataclasses.field(
+        metadata={
+            "name": "environment_difference",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    flux_positive: Local = dataclasses.field(
+        metadata={
+            "name": "flux_positive",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    flux_negative: Local = dataclasses.field(
+        metadata={
+            "name": "flux_negative",
+            "dims": [I_DIM, J_DIM, K_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    minimum_tendency: Local = dataclasses.field(
+        metadata={
+            "name": "minimum_tendency",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    dummy: Local = dataclasses.field(
+        metadata={
+            "name": "dummy",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    delta_updraft: Local = dataclasses.field(
+        metadata={
+            "name": "delta_updraft",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    delta_downdraft: Local = dataclasses.field(
+        metadata={
+            "name": "delta_downdraft",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    environment_subsidence: Local = dataclasses.field(
+        metadata={
+            "name": "environment_subsidence",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    output: Local = dataclasses.field(
+        metadata={
+            "name": "output",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    evaporation: Local = dataclasses.field(
+        metadata={
+            "name": "evaporation",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    wet_deposition: Local = dataclasses.field(
+        metadata={
+            "name": "wet_deposition",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    scratch: Local = dataclasses.field(
+        metadata={
+            "name": "scratch",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    scratch2: Local = dataclasses.field(
+        metadata={
+            "name": "scratch2",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
+    residual: Local = dataclasses.field(
+        metadata={
+            "name": "residual",
+            "dims": [I_DIM, J_DIM, CONVECTION_TRACER_DIM],
+            "units": "1",
+            "dtype": Float,
+        }
+    )
