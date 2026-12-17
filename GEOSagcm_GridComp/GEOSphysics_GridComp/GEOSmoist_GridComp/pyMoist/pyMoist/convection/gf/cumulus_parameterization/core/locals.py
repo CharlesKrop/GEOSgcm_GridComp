@@ -131,6 +131,14 @@ class EnvironmentLocals:
             "dtype": Float,
         }
     )
+    po_cup: Local = dataclasses.field(
+        metadata={
+            "name": "po_cup",
+            "dims": IJK,
+            "units": "hPa",
+            "dtype": Float,
+        }
+    )
     gamma_cup: Local = dataclasses.field(
         metadata={
             "name": "gamma_cup",
