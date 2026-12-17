@@ -8,6 +8,90 @@ from pyMoist.convection.gf.cumulus_parameterization.preprocessing import IntFiel
 
 
 @function
+def get_cloud_bc(
+    field: FloatField,
+    pressure: FloatField,
+    perturbation: FloatField,
+    origin: Int,
+    ocean_fraction: Float,
+    method: Int,
+    layer_depth: Float,
+    last_level: Int,
+    additive: Float,
+    use_perturbation: bool,
+) -> Float:
+    """Average a source-parcel field as in Fortran ``get_cloud_bc``.
+
+    Args:
+        field: Input bottom-to-top cloud-level profile.
+        pressure: Input model-level pressure [hPa].
+        perturbation: Input temperature perturbation profile [K].
+        origin: Zero-based source level.
+        ocean_fraction: Input ocean fraction.
+        method: Boundary-condition method, 0 or 1.
+        layer_depth: Plume-specific source-layer depth [hPa].
+        last_level: Last allocated zero-based level, one above ``ktf``.
+        additive: Additive source-parcel perturbation.
+        use_perturbation: Whether the optional temperature profile is present.
+
+    Returns:
+        Source-layer average including applicable perturbations.
+    """
+    frac_ave_layer_ocean = 0.3
+    result = 0.0
+    if method == 0:
+        count = min(origin + 1, 3)
+        level = 0
+        while level < count:
+            result = result + field.at(K=origin - level)
+            level += 1
+        result = result / count
+    elif method == 1:
+        effective_fraction = (1.0 - ocean_fraction) + ocean_fraction * frac_ave_layer_ocean
+        average_layer = layer_depth * effective_fraction
+        p_origin = pressure.at(K=origin)
+        target_begin = p_origin + 0.5 * average_layer
+        target_end = p_origin - 0.5 * average_layer
+        begin = 0
+        end = 0
+        level = 1
+        while level <= last_level - 1:
+            if abs(pressure.at(K=level) - target_begin) < abs(pressure.at(K=begin) - target_begin):
+                begin = level
+            if abs(pressure.at(K=level) - target_end) < abs(pressure.at(K=end) - target_end):
+                end = level
+            level += 1
+        if begin >= end:
+            result = field.at(K=origin)
+            last_in_layer = begin
+        else:
+            dp_layer = 1.0e-6
+            level = begin
+            searching = True
+            while level <= last_level - 1 and searching:
+                dp = -(pressure.at(K=level + 1) - pressure.at(K=level))
+                if dp_layer + dp <= average_layer:
+                    dp_layer = dp_layer + dp
+                    result = result + field.at(K=level) * dp
+                    level += 1
+                else:
+                    dp = average_layer - dp_layer
+                    dp_layer = dp_layer + dp
+                    result = result + field.at(K=level) * dp
+                    searching = False
+            result = result / dp_layer
+            last_in_layer = max(begin, level)
+        if use_perturbation:
+            maximum = perturbation.at(K=begin)
+            level = begin + 1
+            while level <= last_in_layer:
+                maximum = max(maximum, perturbation.at(K=level))
+                level += 1
+            result = result + constants.CP * maximum
+    return result + additive
+
+
+@function
 def _satvap(temperature: Float) -> Float:
     """Calculate saturation vapor pressure in hPa, as in Fortran ``satvap``.
 

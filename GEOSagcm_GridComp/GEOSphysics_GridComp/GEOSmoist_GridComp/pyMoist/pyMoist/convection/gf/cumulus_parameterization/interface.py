@@ -223,7 +223,46 @@ class CumulusParameterizationInterface(NDSLRuntime):
 
         # prevent further calculations if GF has been called too early in SCM mode
         if not self._preprocessing.single_column_stop:
-            self._core(self._locals, self._tracer_locals)
+            self._core(
+                ocean_fraction=self._locals.ocean_fraction,
+                plume_surface_t_excess=self._locals.plume_surface.t_excess,
+                plume_surface_vapor_excess=self._locals.plume_surface.vapor_excess,
+                plume_environment_t=self._locals.plume_environment.t,
+                plume_environment_vapor=self._locals.plume_environment.vapor,
+                grid_forcing_t=self._locals.grid_forcing_t,
+                grid_forcing_vapor=self._locals.grid_forcing_vapor,
+                subgrid_forcing_t=self._locals.subgrid_forcing_t,
+                subgrid_forcing_vapor=self._locals.subgrid_forcing_vapor,
+                stable_level_mid=self._locals.stable_level_mid,
+                precipitation=self._locals.precipitation,
+                downdraft_efficiency=self._locals.downdraft_efficiency,
+                lightning_density=self._locals.lightning_density,
+                plume_environment_height=self._locals.plume_environment.height,
+                entrainment=self._locals.entrainment,
+                grid_length=self._locals.grid_length,
+                stochastic_multiplier=self._locals.stochastic_multiplier,
+                error_code=self._locals.error_code,
+                scale_dependence=self._locals.scale_dependence,
+                plume_environment_pressure=self._locals.plume_environment.pressure,
+                plume_environment_u=self._locals.plume_environment.u,
+                plume_environment_v=self._locals.plume_environment.v,
+                plume_surface_pressure=self._locals.plume_surface.pressure,
+                plume_surface_topography=self._locals.plume_surface.topography,
+                plume_environment_density=self._locals.plume_environment.density,
+                cloud_pressure=self._locals.cloud_pressure,
+                convection_fraction=self._locals.convection_fraction,
+                surface_type=self._locals.surface_type,
+                updraft_origin_level=self._locals.updraft_origin_level,
+                plume_environment_buoyancy=self._locals.plume_environment.buoyancy,
+                work_function_inhibition=self._locals.work_function_inhibition,
+                work_function_0=self._locals.work_function_0,
+                work_function_2=self._locals.work_function_2,
+                work_function_3=self._locals.work_function_3,
+                pbl_level=self._locals.pbl_level,
+                plume_environment_temperature_perturbation=self._locals.plume_environment.temperature_perturbation,
+                lcl_level=self._locals.lcl_level,
+                plume_environment_omega=self._locals.plume_environment.omega,
+            )
 
             # handle output of the cumulus parameterization core
             # feed output back to the overarching model state

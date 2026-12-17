@@ -9,9 +9,7 @@ from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
-from pyMoist.convection.gf.cumulus_parameterization.core.locals import CumulusParameterizationCoreLocals
 from pyMoist.convection.gf.cumulus_parameterization.core.shared import cup_env, cup_env_clev
-from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldPlume, IntFieldIJPlume
 from pyMoist.shared.cloud_processes import ice_fraction
 
@@ -173,104 +171,185 @@ class EnvironmentalThermodynamicsAndProfiles(NDSLRuntime):
             },
         )
 
-    def __call__(self, plume: Int, interface_locals: CumulusParameterizationLocals, core_locals: CumulusParameterizationCoreLocals) -> None:
+    def __call__(
+        self,
+        plume: Int,
+        error_code: Local,
+        plume_environment_t: Local,
+        plume_environment_vapor: Local,
+        plume_environment_pressure: Local,
+        environment_z: Local,
+        environment_qes: Local,
+        environment_he: Local,
+        environment_hes: Local,
+        forcing_temperature: Local,
+        forcing_vapor: Local,
+        plume_environment_height: Local,
+        environment_qeso: Local,
+        environment_heo: Local,
+        environment_heso: Local,
+        plume_environment_u: Local,
+        plume_environment_v: Local,
+        plume_surface_pressure: Local,
+        plume_surface_topography: Local,
+        environment_qes_cup: Local,
+        environment_q_cup: Local,
+        environment_he_cup: Local,
+        environment_hes_cup: Local,
+        environment_z_cup: Local,
+        environment_p_cup: Local,
+        environment_gamma_cup: Local,
+        environment_t_cup: Local,
+        environment_u_cup: Local,
+        environment_v_cup: Local,
+        environment_qeso_cup: Local,
+        environment_qo_cup: Local,
+        environment_heo_cup: Local,
+        environment_heso_cup: Local,
+        environment_zo_cup: Local,
+        environment_po_cup: Local,
+        environment_gammao_cup: Local,
+        environment_tn_cup: Local,
+        plume_environment_density: Local,
+        cloud_pressure: Local,
+        transport_rho_hydr: Local,
+        transport_p_liq_ice: Local,
+        transport_melting_layer: Local,
+        convection_fraction: Local,
+        surface_type: Local,
+    ) -> None:
         """Calculate the environmental profiles for one enabled plume.
 
         Args:
             plume: Plume index in deep, shallow, mid order.
-            interface_locals: Input and per-plume output workspace.
-            core_locals: Input and output plume-core workspace.
-
+            error_code: Input column error codes, indexed by plume. Shape: [I, J, PLUME].
+            plume_environment_t: Input environmental temperature [K]. Shape: [I, J, K].
+            plume_environment_vapor: Input environmental vapor mixing ratio [kg kg-1]. Shape: [I, J, K].
+            plume_environment_pressure: Input pressure [hPa]. Shape: [I, J, K].
+            environment_z: Input model-level height [m]. Shape: [I, J, K].
+            environment_qes: Output saturation mixing ratio [kg kg-1]. Shape: [I, J, K].
+            environment_he: Output moist static energy [J kg-1]. Shape: [I, J, K].
+            environment_hes: Output saturated moist static energy [J kg-1]. Shape: [I, J, K].
+            forcing_temperature: Input environmental temperature [K]. Shape: [I, J, K].
+            forcing_vapor: Input environmental vapor mixing ratio [kg kg-1]. Shape: [I, J, K].
+            plume_environment_height: Input model-level height [m]. Shape: [I, J, K].
+            environment_qeso: Output saturation mixing ratio [kg kg-1]. Shape: [I, J, K].
+            environment_heo: Output moist static energy [J kg-1]. Shape: [I, J, K].
+            environment_heso: Output saturated moist static energy [J kg-1]. Shape: [I, J, K].
+            plume_environment_u: Input model-level zonal wind [m s-1]. Shape: [I, J, K].
+            plume_environment_v: Input model-level meridional wind [m s-1]. Shape: [I, J, K].
+            plume_surface_pressure: Input surface pressure [hPa]. Shape: [I, J].
+            plume_surface_topography: Input surface elevation [m]. Shape: [I, J].
+            environment_qes_cup: Output cloud-level saturation mixing ratio [kg kg-1]. Shape: [I, J, K].
+            environment_q_cup: Output cloud-level vapor mixing ratio [kg kg-1]. Shape: [I, J, K].
+            environment_he_cup: Output cloud-level moist static energy [J kg-1]. Shape: [I, J, K].
+            environment_hes_cup: Output cloud-level saturation moist static energy [J kg-1]. Shape: [I, J, K].
+            environment_z_cup: Output cloud-level height [m]. Shape: [I, J, K].
+            environment_p_cup: Output cloud-level pressure [hPa]. Shape: [I, J, K].
+            environment_gamma_cup: Output cloud-level thermodynamic coefficient. Shape: [I, J, K].
+            environment_t_cup: Output cloud-level temperature [K]. Shape: [I, J, K].
+            environment_u_cup: Output cloud-level zonal wind [m s-1]. Shape: [I, J, K].
+            environment_v_cup: Output cloud-level meridional wind [m s-1]. Shape: [I, J, K].
+            environment_qeso_cup: Output cloud-level saturation mixing ratio [kg kg-1]. Shape: [I, J, K].
+            environment_qo_cup: Output cloud-level vapor mixing ratio [kg kg-1]. Shape: [I, J, K].
+            environment_heo_cup: Output cloud-level moist static energy [J kg-1]. Shape: [I, J, K].
+            environment_heso_cup: Output cloud-level saturation moist static energy [J kg-1]. Shape: [I, J, K].
+            environment_zo_cup: Output cloud-level height [m]. Shape: [I, J, K].
+            environment_po_cup: Output cloud-level pressure [hPa]. Shape: [I, J, K].
+            environment_gammao_cup: Output cloud-level thermodynamic coefficient. Shape: [I, J, K].
+            environment_tn_cup: Output cloud-level temperature [K]. Shape: [I, J, K].
+            plume_environment_density: Input model-level air density [kg m-3]. Shape: [I, J, K].
+            cloud_pressure: Output cloud pressure for this plume [hPa]. Shape: [I, J, K, PLUME].
+            transport_rho_hydr: Output hydrostatic density [kg m-3]. Shape: [I, J, K].
+            transport_p_liq_ice: Output initial liquid fraction. Shape: [I, J, K].
+            transport_melting_layer: Output initial melting-layer profile. Shape: [I, J, K].
+            convection_fraction: Input convective cloud fraction. Shape: [I, J].
+            surface_type: Input surface category. Shape: [I, J].
         """
-        env = interface_locals.plume_environment
-        surface = interface_locals.plume_surface
-        work = core_locals.environment
-        forcing = core_locals.forcing
-        transport = core_locals.transport
 
         # Calculate moist static energy, heights, and saturation profiles.
-        self._cup_env(plume, interface_locals.error_code, env.t, env.vapor, env.pressure, work.z, work.qes, work.he, work.hes)
-        self._cup_env(plume, interface_locals.error_code, forcing.temperature, forcing.vapor, env.pressure, env.height, work.qeso, work.heo, work.heso)
+        self._cup_env(plume, error_code, plume_environment_t, plume_environment_vapor, plume_environment_pressure, environment_z, environment_qes, environment_he, environment_hes)
+        self._cup_env(plume, error_code, forcing_temperature, forcing_vapor, plume_environment_pressure, plume_environment_height, environment_qeso, environment_heo, environment_heso)
 
         # Model sounding output (optional).
         if self._scheme_config.general.OUTPUT_SOUND == 1:
-            ndsl_log.error("GF2020 sounding output is not implemented.")
+            ndsl_log.error("GF2020 sounding output is not implemented. You should have been caught by the config checker.")
 
         # Interpolate environmental values to staggered cloud levels.
         self._cup_env_clev(
             plume,
-            interface_locals.error_code,
-            env.t,
-            work.qes,
-            env.vapor,
-            work.he,
-            work.hes,
-            work.z,
-            env.pressure,
-            env.u,
-            env.v,
-            surface.pressure,
-            surface.topography,
-            work.qes_cup,
-            work.q_cup,
-            work.he_cup,
-            work.hes_cup,
-            work.z_cup,
-            work.p_cup,
-            work.gamma_cup,
-            work.t_cup,
-            work.u_cup,
-            work.v_cup,
+            error_code,
+            plume_environment_t,
+            environment_qes,
+            plume_environment_vapor,
+            environment_he,
+            environment_hes,
+            environment_z,
+            plume_environment_pressure,
+            plume_environment_u,
+            plume_environment_v,
+            plume_surface_pressure,
+            plume_surface_topography,
+            environment_qes_cup,
+            environment_q_cup,
+            environment_he_cup,
+            environment_hes_cup,
+            environment_z_cup,
+            environment_p_cup,
+            environment_gamma_cup,
+            environment_t_cup,
+            environment_u_cup,
+            environment_v_cup,
         )
         self._cup_env_clev(
             plume,
-            interface_locals.error_code,
-            forcing.temperature,
-            work.qeso,
-            forcing.vapor,
-            work.heo,
-            work.heso,
-            env.height,
-            env.pressure,
-            env.u,
-            env.v,
-            surface.pressure,
-            surface.topography,
-            work.qeso_cup,
-            work.qo_cup,
-            work.heo_cup,
-            work.heso_cup,
-            work.zo_cup,
-            work.po_cup,
-            work.gammao_cup,
-            work.tn_cup,
-            work.u_cup,
-            work.v_cup,
+            error_code,
+            forcing_temperature,
+            environment_qeso,
+            forcing_vapor,
+            environment_heo,
+            environment_heso,
+            plume_environment_height,
+            plume_environment_pressure,
+            plume_environment_u,
+            plume_environment_v,
+            plume_surface_pressure,
+            plume_surface_topography,
+            environment_qeso_cup,
+            environment_qo_cup,
+            environment_heo_cup,
+            environment_heso_cup,
+            environment_zo_cup,
+            environment_po_cup,
+            environment_gammao_cup,
+            environment_tn_cup,
+            environment_u_cup,
+            environment_v_cup,
         )
 
         # Calculate air density on cloud levels (hydrostatic balance).
         # Partition liquid and ice cloud contents.
         self._hydrostatic_density_and_partition_defaults(
             plume,
-            interface_locals.error_code,
-            work.zo_cup,
-            work.po_cup,
-            env.density,
-            interface_locals.cloud_pressure,
-            transport.rho_hydr,
-            transport.p_liq_ice,
-            transport.melting_layer,
+            error_code,
+            environment_zo_cup,
+            environment_po_cup,
+            plume_environment_density,
+            cloud_pressure,
+            transport_rho_hydr,
+            transport_p_liq_ice,
+            transport_melting_layer,
         )
         if self._scheme_config.internal.MELT_GLAC and plume == constants.DEEP:
             self._partition_liquid_ice(
                 plume,
-                interface_locals.error_code,
-                forcing.temperature,
-                work.po_cup,
-                interface_locals.convection_fraction,
-                interface_locals.surface_type,
-                transport.p_liq_ice,
-                transport.melting_layer,
+                error_code,
+                forcing_temperature,
+                environment_po_cup,
+                convection_fraction,
+                surface_type,
+                transport_p_liq_ice,
+                transport_melting_layer,
                 self._locals.melting_norm,
                 self._locals.pressure_span,
             )

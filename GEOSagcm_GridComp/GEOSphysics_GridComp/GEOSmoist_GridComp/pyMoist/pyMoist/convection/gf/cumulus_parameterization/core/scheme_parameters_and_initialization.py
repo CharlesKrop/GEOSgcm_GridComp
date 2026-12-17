@@ -1,4 +1,4 @@
-from ndsl import NDSLRuntime, StencilFactory, ndsl_log
+from ndsl import Local, NDSLRuntime, StencilFactory, ndsl_log
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.gt4py import FORWARD, IJ, PARALLEL, Field, computation, interval
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
@@ -6,8 +6,6 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig, InternalHardcodedConstants
-from pyMoist.convection.gf.cumulus_parameterization.core.locals import CumulusParameterizationCoreLocals
-from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 from pyMoist.shared.atmos_recipes import sigma
 
@@ -510,15 +508,157 @@ class SchemeParametersAndInitialization(NDSLRuntime):
     def __call__(
         self,
         plume: Int,
-        interface_locals: CumulusParameterizationLocals,
-        core_locals: CumulusParameterizationCoreLocals,
+        ocean_fraction: Local,
+        plume_surface_t_excess: Local,
+        plume_surface_vapor_excess: Local,
+        forcing_temperature_excess: Local,
+        forcing_vapor_excess: Local,
+        plume_environment_t: Local,
+        plume_environment_vapor: Local,
+        grid_forcing_t: Local,
+        grid_forcing_vapor: Local,
+        subgrid_forcing_t: Local,
+        subgrid_forcing_vapor: Local,
+        forcing_temperature: Local,
+        forcing_vapor: Local,
+        forcing_boundary_layer_temperature: Local,
+        forcing_boundary_layer_vapor: Local,
+        forcing_moist_static_energy_tendency: Local,
+        plume_z_cloud_top_min: Local,
+        plume_z_cloud_top_max: Local,
+        plume_depth_min: Local,
+        plume_zkbmax: Local,
+        plume_zcutdown: Local,
+        plume_z_detr: Local,
+        plume_c0: Local,
+        closure_cap_max: Local,
+        closure_cap_max_increment: Local,
+        closure_lambau_dp: Local,
+        closure_lambau_dn: Local,
+        plume_kbmax: Local,
+        stable_level_mid: Local,
+        plume_ierr2: Local,
+        plume_ierr3: Local,
+        precipitation: Local,
+        downdraft_efficiency: Local,
+        lightning_density: Local,
+        forcing_timescale: Local,
+        closure_sigd: Local,
+        closure_aa0: Local,
+        closure_aa1: Local,
+        closure_aa2: Local,
+        closure_aa3: Local,
+        closure_aa0_bl: Local,
+        closure_aa1_bl: Local,
+        closure_aa1_fa: Local,
+        closure_cin1: Local,
+        closure_xk_x: Local,
+        closure_edt: Local,
+        closure_tau_bl: Local,
+        closure_tau_ecmwf: Local,
+        closure_q_wetbulb: Local,
+        closure_t_wetbulb: Local,
+        closure_xf_dicycle: Local,
+        closure_x_add_buoy: Local,
+        closure_mbdt: Local,
+        closure_edtmin: Local,
+        closure_edtmax: Local,
+        closure_xf_ens: Local,
+        closure_pr_ens: Local,
+        plume_environment_height: Local,
+        environment_z: Local,
+        modified_environment_xz: Local,
+        plume_hcdo: Local,
+        transport_cupclw: Local,
+        plume_qrcdo: Local,
+        transport_hcot: Local,
+        transport_c1d: Local,
+        transport_evap_bcb: Local,
+        entrainment: Local,
+        transport_cd: Local,
+        grid_length: Local,
+        stochastic_multiplier: Local,
+        error_code: Local,
+        scale_dependence: Local,
+        closure_random: Local,
     ) -> None:
         """Initialize one enabled plume.
 
         Args:
             plume: Plume index in deep, shallow, mid order.
-            interface_locals: Input/output driver workspace.
-            core_locals: Output work arrays used by subsequent core sections.
+            ocean_fraction: Input ocean fraction. Shape: [I, J].
+            plume_surface_t_excess: Input surface temperature excess [K]. Shape: [I, J].
+            plume_surface_vapor_excess: Input surface vapor excess [kg kg-1]. Shape: [I, J].
+            forcing_temperature_excess: Output plume temperature excess [K]. Shape: [I, J].
+            forcing_vapor_excess: Output plume vapor excess [kg kg-1]. Shape: [I, J].
+            plume_environment_t: Input environmental temperature [K]. Shape: [I, J, K].
+            plume_environment_vapor: Input environmental vapor [kg kg-1]. Shape: [I, J, K].
+            grid_forcing_t: Input grid-scale temperature tendency [K s-1]. Shape: [I, J, K].
+            grid_forcing_vapor: Input grid-scale vapor tendency [kg kg-1 s-1]. Shape: [I, J, K].
+            subgrid_forcing_t: Input PBL temperature tendency [K s-1]. Shape: [I, J, K].
+            subgrid_forcing_vapor: Input PBL vapor tendency [kg kg-1 s-1]. Shape: [I, J, K].
+            forcing_temperature: Output temperature including both forcings [K]. Shape: [I, J, K].
+            forcing_vapor: Output vapor including both forcings [kg kg-1]. Shape: [I, J, K].
+            forcing_boundary_layer_temperature: Output temperature with PBL forcing only [K]. Shape: [I, J, K].
+            forcing_boundary_layer_vapor: Output vapor with PBL forcing only [kg kg-1]. Shape: [I, J, K].
+            forcing_moist_static_energy_tendency: Output moist-static-energy tendency [J kg-1 s-1]. Shape: [I, J, K].
+            plume_z_cloud_top_min: Output minimum cloud-top height [m]. Shape: [I, J].
+            plume_z_cloud_top_max: Output maximum cloud-top height [m]. Shape: [I, J].
+            plume_depth_min: Output minimum cloud depth [m]. Shape: [I, J].
+            plume_zkbmax: Output maximum updraft origin height [m]. Shape: [I, J].
+            plume_zcutdown: Output maximum downdraft origin height [m]. Shape: [I, J].
+            plume_z_detr: Output downdraft detrainment depth [m]. Shape: [I, J].
+            plume_c0: Output plume autoconversion coefficient [m-1]. Shape: [I, J].
+            closure_cap_max: Output maximum inversion depth [hPa]. Shape: [I, J].
+            closure_cap_max_increment: Output inversion depth increment [hPa]. Shape: [I, J].
+            closure_lambau_dp: Output updraft momentum coefficient. Shape: [I, J].
+            closure_lambau_dn: Output downdraft momentum coefficient. Shape: [I, J].
+            plume_kbmax: Output zero-based maximum updraft origin level. Shape: [I, J].
+            stable_level_mid: Input/output zero-based stable-level indices by plume. Shape: [I, J, PLUME].
+            plume_ierr2: Output secondary error code. Shape: [I, J].
+            plume_ierr3: Output tertiary error code. Shape: [I, J].
+            precipitation: Input/output precipitation by plume. Shape: [I, J, PLUME].
+            downdraft_efficiency: Input/output downdraft efficiency by plume. Shape: [I, J, PLUME].
+            lightning_density: Output lightning density. Shape: [I, J].
+            forcing_timescale: Output plume timescale [s]. Shape: [I, J].
+            closure_sigd: Output downdraft scale factor. Shape: [I, J].
+            closure_aa0: Output initial cloud work function. Shape: [I, J].
+            closure_aa1: Output cloud work function. Shape: [I, J].
+            closure_aa2: Output work-function diagnostic. Shape: [I, J].
+            closure_aa3: Output work-function diagnostic. Shape: [I, J].
+            closure_aa0_bl: Output initial PBL cloud work function. Shape: [I, J].
+            closure_aa1_bl: Output PBL cloud work function. Shape: [I, J].
+            closure_aa1_fa: Output free-atmosphere cloud work function. Shape: [I, J].
+            closure_cin1: Output convective inhibition. Shape: [I, J].
+            closure_xk_x: Output modified level work value. Shape: [I, J].
+            closure_edt: Output downdraft efficiency. Shape: [I, J].
+            closure_tau_bl: Output boundary-layer timescale [s]. Shape: [I, J].
+            closure_tau_ecmwf: Output ECMWF timescale [s]. Shape: [I, J].
+            closure_q_wetbulb: Output wet-bulb vapor [kg kg-1]. Shape: [I, J].
+            closure_t_wetbulb: Output wet-bulb temperature [K]. Shape: [I, J].
+            closure_xf_dicycle: Output diurnal-cycle factor. Shape: [I, J].
+            closure_x_add_buoy: Output additional buoyancy. Shape: [I, J].
+            closure_mbdt: Output mass-flux numerical factor. Shape: [I, J].
+            closure_edtmin: Output minimum evaporation efficiency. Shape: [I, J].
+            closure_edtmax: Output maximum evaporation efficiency. Shape: [I, J].
+            closure_xf_ens: Output ensemble mass fluxes, with ``ENSDIM`` members. Shape: [I, J, ENSEMBLE].
+            closure_pr_ens: Output ensemble precipitation values, with ``ENSDIM`` members. Shape: [I, J, ENSEMBLE].
+            plume_environment_height: Input bottom-to-top environmental height [m]. Shape: [I, J, K].
+            environment_z: Output environmental height work profile [m]. Shape: [I, J, K].
+            modified_environment_xz: Output modified height work profile [m]. Shape: [I, J, K].
+            plume_hcdo: Output downdraft moist static energy. Shape: [I, J, K].
+            transport_cupclw: Output convective cloud water. Shape: [I, J, K].
+            plume_qrcdo: Output downdraft rainwater. Shape: [I, J, K].
+            transport_hcot: Output cloud energy work profile. Shape: [I, J, K].
+            transport_c1d: Output lateral detrainment work profile. Shape: [I, J, K].
+            transport_evap_bcb: Output evaporation below cloud base. Shape: [I, J, K].
+            entrainment: Input/output entrainment profiles by plume [m-1]. Shape: [I, J, K, PLUME].
+            transport_cd: Output detrainment profile [m-1]. Shape: [I, J, K].
+            grid_length: Input grid length [m]. Shape: [I, J].
+            stochastic_multiplier: Input stochastic scale multiplier. Shape: [I, J].
+            error_code: Input/output plume error codes. Shape: [I, J, PLUME].
+            scale_dependence: Input/output scale factors by plume. Shape: [I, J, PLUME].
+            closure_random: Output random perturbation. Shape: [I, J].
         """
         # Setup temperature and moisture excess for trigger.
         self._trigger_excess(
@@ -526,26 +666,26 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             self._scheme_config.physics.CUM_USE_EXCESS[0],
             self._scheme_config.physics.CUM_USE_EXCESS[1],
             self._scheme_config.physics.CUM_USE_EXCESS[2],
-            interface_locals.ocean_fraction,
-            interface_locals.plume_surface.t_excess,
-            interface_locals.plume_surface.vapor_excess,
-            core_locals.forcing.temperature_excess,
-            core_locals.forcing.vapor_excess,
+            ocean_fraction,
+            plume_surface_t_excess,
+            plume_surface_vapor_excess,
+            forcing_temperature_excess,
+            forcing_vapor_excess,
         )
         # Apply implicit PBL/radiation tendencies to thermodynamic profiles.
         self._thermodynamic_forcing(
             self._config.DTIME,
-            interface_locals.plume_environment.t,
-            interface_locals.plume_environment.vapor,
-            interface_locals.grid_forcing_t,
-            interface_locals.grid_forcing_vapor,
-            interface_locals.subgrid_forcing_t,
-            interface_locals.subgrid_forcing_vapor,
-            core_locals.forcing.temperature,
-            core_locals.forcing.vapor,
-            core_locals.forcing.boundary_layer_temperature,
-            core_locals.forcing.boundary_layer_vapor,
-            core_locals.forcing.moist_static_energy_tendency,
+            plume_environment_t,
+            plume_environment_vapor,
+            grid_forcing_t,
+            grid_forcing_vapor,
+            subgrid_forcing_t,
+            subgrid_forcing_vapor,
+            forcing_temperature,
+            forcing_vapor,
+            forcing_boundary_layer_temperature,
+            forcing_boundary_layer_vapor,
+            forcing_moist_static_energy_tendency,
         )
         # Convection physical limits & triggers.
         self._physical_limits(
@@ -560,22 +700,22 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             self._config.C0_DEEP,
             self._config.C0_SHAL,
             self._config.C0_MID,
-            core_locals.plume.z_cloud_top_min,
-            core_locals.plume.z_cloud_top_max,
-            core_locals.plume.depth_min,
-            core_locals.plume.zkbmax,
-            core_locals.plume.zcutdown,
-            core_locals.plume.z_detr,
-            core_locals.plume.c0,
-            core_locals.closure.cap_max,
-            core_locals.closure.cap_max_increment,
-            core_locals.closure.lambau_dp,
-            core_locals.closure.lambau_dn,
+            plume_z_cloud_top_min,
+            plume_z_cloud_top_max,
+            plume_depth_min,
+            plume_zkbmax,
+            plume_zcutdown,
+            plume_z_detr,
+            plume_c0,
+            closure_cap_max,
+            closure_cap_max_increment,
+            closure_lambau_dp,
+            closure_lambau_dn,
         )
         # Array initialization and evaporation efficiency limits.
         self._initialize_columns(
             plume,
-            interface_locals.ocean_fraction,
+            ocean_fraction,
             self._scheme_config.physics.CUM_MIN_EDT_LAND[0],
             self._scheme_config.physics.CUM_MIN_EDT_LAND[1],
             self._scheme_config.physics.CUM_MIN_EDT_LAND[2],
@@ -588,36 +728,36 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             self._scheme_config.physics.CUM_MAX_EDT_OCEAN[0],
             self._scheme_config.physics.CUM_MAX_EDT_OCEAN[1],
             self._scheme_config.physics.CUM_MAX_EDT_OCEAN[2],
-            core_locals.plume.kbmax,
-            interface_locals.stable_level_mid,
-            core_locals.plume.ierr2,
-            core_locals.plume.ierr3,
-            interface_locals.precipitation,
-            interface_locals.downdraft_efficiency,
-            interface_locals.lightning_density,
-            core_locals.forcing.timescale,
-            core_locals.closure.sigd,
-            core_locals.closure.aa0,
-            core_locals.closure.aa1,
-            core_locals.closure.aa2,
-            core_locals.closure.aa3,
-            core_locals.closure.aa0_bl,
-            core_locals.closure.aa1_bl,
-            core_locals.closure.aa1_fa,
-            core_locals.closure.cin1,
-            core_locals.closure.xk_x,
-            core_locals.closure.edt,
-            core_locals.closure.tau_bl,
-            core_locals.closure.tau_ecmwf,
-            core_locals.closure.q_wetbulb,
-            core_locals.closure.t_wetbulb,
-            core_locals.closure.xf_dicycle,
-            core_locals.closure.x_add_buoy,
-            core_locals.closure.mbdt,
-            core_locals.closure.edtmin,
-            core_locals.closure.edtmax,
-            core_locals.closure.xf_ens,
-            core_locals.closure.pr_ens,
+            plume_kbmax,
+            stable_level_mid,
+            plume_ierr2,
+            plume_ierr3,
+            precipitation,
+            downdraft_efficiency,
+            lightning_density,
+            forcing_timescale,
+            closure_sigd,
+            closure_aa0,
+            closure_aa1,
+            closure_aa2,
+            closure_aa3,
+            closure_aa0_bl,
+            closure_aa1_bl,
+            closure_aa1_fa,
+            closure_cin1,
+            closure_xk_x,
+            closure_edt,
+            closure_tau_bl,
+            closure_tau_ecmwf,
+            closure_q_wetbulb,
+            closure_t_wetbulb,
+            closure_xf_dicycle,
+            closure_x_add_buoy,
+            closure_mbdt,
+            closure_edtmin,
+            closure_edtmax,
+            closure_xf_ens,
+            closure_pr_ens,
         )
         # Initial entrainment/detrainment profiles.
         self._initialize_profiles(
@@ -625,17 +765,17 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             self._config.ENTR_DP,
             self._config.ENTR_SH,
             self._config.ENTR_MD,
-            interface_locals.plume_environment.height,
-            core_locals.environment.z,
-            core_locals.modified_environment.xz,
-            core_locals.plume.hcdo,
-            core_locals.transport.cupclw,
-            core_locals.plume.qrcdo,
-            core_locals.transport.hcot,
-            core_locals.transport.c1d,
-            core_locals.transport.evap_bcb,
-            interface_locals.entrainment,
-            core_locals.transport.cd,
+            plume_environment_height,
+            environment_z,
+            modified_environment_xz,
+            plume_hcdo,
+            transport_cupclw,
+            plume_qrcdo,
+            transport_hcot,
+            transport_c1d,
+            transport_evap_bcb,
+            entrainment,
+            transport_cd,
         )
         # Scale dependence factor (sig).
         self._scale_dependence(
@@ -643,13 +783,13 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             self._config.USE_SCALE_DEP,
             self._config.SIGMA_DX,
             self._config.SIGMA_EXP,
-            interface_locals.grid_length,
-            interface_locals.stochastic_multiplier,
-            interface_locals.error_code,
-            interface_locals.scale_dependence,
+            grid_length,
+            stochastic_multiplier,
+            error_code,
+            scale_dependence,
         )
         # Random number generation for stochastic physics.
         if plume == 0 and self._scheme_config.triggers.USE_RANDOM_NUM > 1.0e-6:
             ndsl_log.error("GF2020 random plume perturbations are not implemented.")
         else:
-            self._zero_random(core_locals.closure.random)
+            self._zero_random(closure_random)

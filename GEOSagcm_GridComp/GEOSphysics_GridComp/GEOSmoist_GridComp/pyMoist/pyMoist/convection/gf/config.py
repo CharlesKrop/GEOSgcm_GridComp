@@ -132,6 +132,8 @@ def check_config(config: GFConfig) -> None:
         failures.append("USE_CUP_2M_MOISTURE=True: two-moment plume microphysics is not implemented")
     if config.GF_ENV_SETTING not in (0, 1):
         failures.append(f"GF_ENV_SETTING={config.GF_ENV_SETTING!r}: expected 0 (current) or 1 (dynamics)")
+    if config.BC_METH not in (0, 1):
+        failures.append(f"BC_METH={config.BC_METH!r}: expected 0 or 1")
 
     if failures:
         raise NotImplementedError("Unsupported GF configuration:\n  - " + "\n  - ".join(failures))
