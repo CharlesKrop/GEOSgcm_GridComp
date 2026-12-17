@@ -20,7 +20,7 @@ def _partition_convection(
     dliquid_dt: FloatField,
     dice_dt: FloatField,
     dcloud_fraction_dt: FloatField,
-    ice_fraction: FloatField,
+    ice_fraction_out: FloatField,
     evaporation_sublimation: FloatField,
     evaporation: FloatField,
     sublimation: FloatField,
@@ -55,22 +55,26 @@ def _partition_convection(
         if USE_TWO_MOMENT:
             total = dliquid_dt + dice_dt
             if total > 1.0e-30:
-                ice_fraction = dice_dt / total
+                ice_fraction_out = dice_dt / total
             else:
-                ice_fraction = ice_fraction(t + dt_dt * DTIME, convection_fraction, surface_type, ICE_POLYNOMIAL)
+                ice_fraction_out = ice_fraction(
+                    t + dt_dt * DTIME, convection_fraction, surface_type, ICE_POLYNOMIAL
+                )
             condensate_source = total * mass
         else:
-            ice_fraction = ice_fraction(t + dt_dt * DTIME, convection_fraction, surface_type, ICE_POLYNOMIAL)
+            ice_fraction_out = ice_fraction(
+                t + dt_dt * DTIME, convection_fraction, surface_type, ICE_POLYNOMIAL
+            )
             total = condensate_source / mass
-            dliquid_dt = (1.0 - ice_fraction) * total
-            dice_dt = ice_fraction * total
+            dliquid_dt = (1.0 - ice_fraction_out) * total
+            dice_dt = ice_fraction_out * total
         dcloud_fraction_dt = detrained_mass_flux * SCLM_DEEP / mass
-        sublimation = evaporation_sublimation * ice_fraction
-        evaporation = evaporation_sublimation * (1.0 - ice_fraction)
+        sublimation = evaporation_sublimation * ice_fraction_out
+        evaporation = evaporation_sublimation * (1.0 - ice_fraction_out)
 
     with computation(FORWARD), interval(...):
-        ice_flux[0, 0, 1] = precipitation_flux[0, 0, 1] * ice_fraction
-        liquid_flux[0, 0, 1] = precipitation_flux[0, 0, 1] * (1.0 - ice_fraction)
+        ice_flux[0, 0, 1] = precipitation_flux[0, 0, 1] * ice_fraction_out
+        liquid_flux[0, 0, 1] = precipitation_flux[0, 0, 1] * (1.0 - ice_fraction_out)
 
 
 def _rain_source(precipitation_generated: FloatField, rain_source: FloatField) -> None:
@@ -86,7 +90,9 @@ def _rain_source(precipitation_generated: FloatField, rain_source: FloatField) -
         rain_source = precipitation_generated / DTIME
 
 
-def _cloud_water_path(condensate: FloatField, mass: FloatField, water_path: FloatFieldIJ) -> None:
+def _cloud_water_path(
+    condensate: FloatField, mass: FloatField, water_path: FloatFieldIJ
+) -> None:
     """Integrate convective condensate over all layers.
 
     Args:
@@ -143,7 +149,9 @@ def _apply_tendencies(
         t = t + dt_dt * DTIME
         convective_liquid = convective_liquid + dliquid_dt * DTIME
         convective_ice = convective_ice + dice_dt * DTIME
-        convective_cloud_fraction = max(0.0, min(convective_cloud_fraction + dcloud_fraction_dt * DTIME, 1.0))
+        convective_cloud_fraction = max(
+            0.0, min(convective_cloud_fraction + dcloud_fraction_dt * DTIME, 1.0)
+        )
 
 
 class GFPostprocessing(NDSLRuntime):
@@ -165,7 +173,9 @@ class GFPostprocessing(NDSLRuntime):
         super().__init__(stencil_factory)
 
         # Initialize locals
-        self._ice_fraction = self.make_local(quantity_factory, [I_DIM, J_DIM, K_DIM], Float)
+        self._ice_fraction = self.make_local(
+            quantity_factory, [I_DIM, J_DIM, K_DIM], Float
+        )
         self._dummy = self.make_local(quantity_factory, [I_DIM, J_DIM, K_DIM], Float)
 
         # Construct stencils
@@ -237,8 +247,8 @@ class GFPostprocessing(NDSLRuntime):
         detrained_mass_flux: Quantity,
         condensate: Quantity,
         precipitation_generated: Quantity,
-        evaporation_sublimation: Local | Quantity,
-        precipitation_flux: Local | Quantity,
+        evaporation_sublimation: Local,
+        precipitation_flux: Local,
         evaporation: Quantity,
         sublimation: Quantity,
         liquid_flux: Quantity,
@@ -251,7 +261,7 @@ class GFPostprocessing(NDSLRuntime):
         fill_tendency_convective_liquid: Quantity | None,
         fill_tendency_large_scale_ice: Quantity | None,
         fill_tendency_convective_ice: Quantity | None,
-        mass: Local | Quantity,
+        mass: Local,
     ) -> None:
         """Run alarm-dependent diagnostics and the per-step state update.
 
@@ -309,7 +319,7 @@ class GFPostprocessing(NDSLRuntime):
                 dliquid_dt=dliquid_dt,
                 dice_dt=dice_dt,
                 dcloud_fraction_dt=dcloud_fraction_dt,
-                ice_fraction=self._ice_fraction,
+                ice_fraction_out=self._ice_fraction,
                 evaporation_sublimation=evaporation_sublimation,
                 evaporation=evaporation,
                 sublimation=sublimation,
@@ -320,9 +330,14 @@ class GFPostprocessing(NDSLRuntime):
             if ice_fraction_diagnostic is not None:
                 self._copy(input=self._ice_fraction, output=ice_fraction_diagnostic)
             if rain_source is not None:
-                self._rain_source(precipitation_generated=precipitation_generated, rain_source=rain_source)
+                self._rain_source(
+                    precipitation_generated=precipitation_generated,
+                    rain_source=rain_source,
+                )
             if water_path is not None:
-                self._cloud_water_path(condensate=condensate, mass=mass, water_path=water_path)
+                self._cloud_water_path(
+                    condensate=condensate, mass=mass, water_path=water_path
+                )
 
         self._apply_tendencies(
             u=u,
@@ -344,22 +359,52 @@ class GFPostprocessing(NDSLRuntime):
         # if the tendencies are provided, fill negative values accordingly,
         # otherwise pass a dummy field to satisfy the stencil and discard the output
         if fill_tendency_vapor is not None:
-            self._fill_negative_q(q=vapor, dqdt=fill_tendency_vapor, mass=mass, fill_dqdt=True)
+            self._fill_negative_q(
+                q=vapor, dqdt=fill_tendency_vapor, mass=mass, fill_dqdt=True
+            )
         else:
             self._fill_negative_q(q=vapor, dqdt=self._dummy, mass=mass, fill_dqdt=False)
         if fill_tendency_large_scale_liquid is not None:
-            self._fill_negative_q(q=large_scale_liquid, dqdt=fill_tendency_large_scale_liquid, mass=mass, fill_dqdt=True)
+            self._fill_negative_q(
+                q=large_scale_liquid,
+                dqdt=fill_tendency_large_scale_liquid,
+                mass=mass,
+                fill_dqdt=True,
+            )
         else:
-            self._fill_negative_q(q=large_scale_liquid, dqdt=self._dummy, mass=mass, fill_dqdt=False)
+            self._fill_negative_q(
+                q=large_scale_liquid, dqdt=self._dummy, mass=mass, fill_dqdt=False
+            )
         if fill_tendency_convective_liquid is not None:
-            self._fill_negative_q(q=convective_liquid, dqdt=fill_tendency_convective_liquid, mass=mass, fill_dqdt=True)
+            self._fill_negative_q(
+                q=convective_liquid,
+                dqdt=fill_tendency_convective_liquid,
+                mass=mass,
+                fill_dqdt=True,
+            )
         else:
-            self._fill_negative_q(q=convective_liquid, dqdt=self._dummy, mass=mass, fill_dqdt=False)
+            self._fill_negative_q(
+                q=convective_liquid, dqdt=self._dummy, mass=mass, fill_dqdt=False
+            )
         if fill_tendency_large_scale_ice is not None:
-            self._fill_negative_q(q=large_scale_ice, dqdt=fill_tendency_large_scale_ice, mass=mass, fill_dqdt=True)
+            self._fill_negative_q(
+                q=large_scale_ice,
+                dqdt=fill_tendency_large_scale_ice,
+                mass=mass,
+                fill_dqdt=True,
+            )
         else:
-            self._fill_negative_q(q=large_scale_ice, dqdt=self._dummy, mass=mass, fill_dqdt=False)
+            self._fill_negative_q(
+                q=large_scale_ice, dqdt=self._dummy, mass=mass, fill_dqdt=False
+            )
         if fill_tendency_convective_ice is not None:
-            self._fill_negative_q(q=convective_ice, dqdt=fill_tendency_convective_ice, mass=mass, fill_dqdt=True)
+            self._fill_negative_q(
+                q=convective_ice,
+                dqdt=fill_tendency_convective_ice,
+                mass=mass,
+                fill_dqdt=True,
+            )
         else:
-            self._fill_negative_q(q=convective_ice, dqdt=self._dummy, mass=mass, fill_dqdt=False)
+            self._fill_negative_q(
+                q=convective_ice, dqdt=self._dummy, mass=mass, fill_dqdt=False
+            )

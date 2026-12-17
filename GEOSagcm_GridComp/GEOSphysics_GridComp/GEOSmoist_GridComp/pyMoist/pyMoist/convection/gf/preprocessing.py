@@ -6,7 +6,11 @@ from ndsl.stencils.basic_operations_2d import copy_2d
 
 from pyMoist.constants import MAPL_GRAV, MAPL_KAPPA, MAPL_P00, MAPL_RDRY, MAPL_VIREPS
 from pyMoist.convection.gf.config import GFConfig
-from pyMoist.saturation_tables import GlobalTable_saturation_tables, SaturationVaporPressureTable, saturation_specific_humidity
+from pyMoist.saturation_tables import (
+    GlobalTable_saturation_tables,
+    SaturationVaporPressureTable,
+    saturation_specific_humidity,
+)
 
 
 def _derive_state(
@@ -42,7 +46,9 @@ def _derive_state(
     with computation(PARALLEL), interval(0, -1):
         p = 0.5 * (p_interface + p_interface[0, 0, 1])
         p_kappa = (p / MAPL_P00) ** MAPL_KAPPA
-        layer_height_above_surface = 0.5 * (edge_height_above_surface + edge_height_above_surface[0, 0, 1])
+        layer_height_above_surface = 0.5 * (
+            edge_height_above_surface + edge_height_above_surface[0, 0, 1]
+        )
         th = t / p_kappa
         mass = (p_interface[0, 0, 1] - p_interface) / MAPL_GRAV
 
@@ -65,7 +71,9 @@ def _compute_vertical_velocity(
     """
 
     with computation(PARALLEL), interval(...):
-        w = -omega / (MAPL_GRAV * p / (MAPL_RDRY * t * (1.0 + MAPL_VIREPS * mixing_ratio)))
+        w = -omega / (
+            MAPL_GRAV * p / (MAPL_RDRY * t * (1.0 + MAPL_VIREPS * mixing_ratio))
+        )
 
 
 def _compute_tpwi(
@@ -186,12 +194,16 @@ def _prepare_area_and_outputs(
     with computation(FORWARD), interval(0, 1):
         if GF_MIN_AREA > 0.0:
             if area > GF_MIN_AREA:
-                adjusted_area = GF_MIN_AREA * convection_fraction + area * (1.0 - convection_fraction)
+                adjusted_area = GF_MIN_AREA * convection_fraction + area * (
+                    1.0 - convection_fraction
+                )
             else:
                 adjusted_area = area
         elif GF_MIN_AREA < 0.0:
             if area > -GF_MIN_AREA:
-                adjusted_area = area * convection_fraction - GF_MIN_AREA * (1.0 - convection_fraction)
+                adjusted_area = area * convection_fraction - GF_MIN_AREA * (
+                    1.0 - convection_fraction
+                )
             else:
                 adjusted_area = area
         else:
@@ -279,14 +291,14 @@ class GFPreprocessing(NDSLRuntime):
         area: Quantity,
         convection_fraction: Quantity,
         buoyancy: Quantity,
-        edge_height_above_surface: Local | Quantity,
-        p: Local | Quantity,
-        p_kappa: Local | Quantity,
-        layer_height_above_surface: Local | Quantity,
-        th: Local | Quantity,
-        mass: Local | Quantity,
-        w: Local | Quantity,
-        adjusted_area: Local | Quantity,
+        edge_height_above_surface: Local,
+        p: Local,
+        p_kappa: Local,
+        layer_height_above_surface: Local,
+        th: Local,
+        mass: Local,
+        w: Local,
+        adjusted_area: Local,
         w_subgrid_deep: Quantity,
         w_subgrid_mid: Quantity,
         w_subgrid_shallow: Quantity,
@@ -296,8 +308,8 @@ class GFPreprocessing(NDSLRuntime):
         dice_number_dt: Quantity,
         precipitable_water: Quantity,
         saturation_precipitable_water: Quantity,
-        stochastic_multiplier: Local | Quantity,
-        stochastic_multiplier_diagnostic: Quantity | None,
+        stochastic_multiplier: Local,
+        stochastic_multiplier_diagnostic: FloatFieldIJ,
     ) -> None:
         """Prepare all fields required before the going to the GF2020 cumulus parameterization scheme.
 
@@ -361,9 +373,12 @@ class GFPreprocessing(NDSLRuntime):
                 precipitable_water=precipitable_water,
                 saturation_precipitable_water=saturation_precipitable_water,
             )
-            self._compute_stochastic_multiplier(stochastic_multiplier=stochastic_multiplier, t=t)
-            if stochastic_multiplier_diagnostic is not None:
-                self._copy_2d(input=stochastic_multiplier, output=stochastic_multiplier_diagnostic)
+            self._compute_stochastic_multiplier(
+                stochastic_multiplier=stochastic_multiplier, t=t
+            )
+            self._copy_2d(
+                input=stochastic_multiplier, output=stochastic_multiplier_diagnostic
+            )
 
             if self._config.USE_GF2020:
                 self._compute_vertical_velocity(
