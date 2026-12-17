@@ -268,8 +268,20 @@ class EnvironmentalThermodynamicsAndProfiles(NDSLRuntime):
         """
 
         # Calculate moist static energy, heights, and saturation profiles.
-        self._cup_env(plume, error_code, plume_environment_t, plume_environment_vapor, plume_environment_pressure, environment_z, environment_qes, environment_he, environment_hes)
-        self._cup_env(plume, error_code, forcing_temperature, forcing_vapor, plume_environment_pressure, plume_environment_height, environment_qeso, environment_heo, environment_heso)
+        self._cup_env(
+            plume, error_code, plume_environment_t, plume_environment_vapor, plume_environment_pressure, environment_z, environment_qes, environment_he, environment_hes
+        )
+        self._cup_env(
+            plume,
+            error_code,
+            forcing_temperature,
+            forcing_vapor,
+            plume_environment_pressure,
+            plume_environment_height,
+            environment_qeso,
+            environment_heo,
+            environment_heso,
+        )
 
         # Model sounding output (optional).
         if self._scheme_config.general.OUTPUT_SOUND == 1:

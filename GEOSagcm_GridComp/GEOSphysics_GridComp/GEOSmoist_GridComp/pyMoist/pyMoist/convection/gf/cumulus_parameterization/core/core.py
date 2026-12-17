@@ -65,14 +65,10 @@ class CumulusParameterizationCore(NDSLRuntime):
         self._scheme_parameters_and_initialization = SchemeParametersAndInitialization(stencil_factory, config, scheme_config)
 
         # Environmental thermodynamics & profiles
-        self._environmental_thermodynamics_and_profiles = EnvironmentalThermodynamicsAndProfiles(
-            stencil_factory, quantity_factory, config, scheme_config
-        )
+        self._environmental_thermodynamics_and_profiles = EnvironmentalThermodynamicsAndProfiles(stencil_factory, quantity_factory, config, scheme_config)
 
         # Convective triggering & vertical bounds
-        self._convective_triggering_and_vertical_bounds = ConvectiveTriggeringAndVerticalBounds(
-            stencil_factory, quantity_factory, config, scheme_config
-        )
+        self._convective_triggering_and_vertical_bounds = ConvectiveTriggeringAndVerticalBounds(stencil_factory, quantity_factory, config, scheme_config)
 
         # Updraft plume model & boundary determination
         self._updraft_plume_model_and_boundary_determination = UpdraftPlumeModelAndBoundaryDetermination(stencil_factory)

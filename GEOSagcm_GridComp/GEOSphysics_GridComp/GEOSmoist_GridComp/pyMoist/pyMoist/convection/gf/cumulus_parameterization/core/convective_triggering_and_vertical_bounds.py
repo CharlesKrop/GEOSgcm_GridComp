@@ -108,7 +108,7 @@ def _precipitation_cwv_factor(
     from __externals__ import GRAV, k_end
 
     with computation(FORWARD), interval(0, 1):
-        fpkup = 0.8 # 90% of precip occurs above 80% of critical w
+        fpkup = 0.8  # 90% of precip occurs above 80% of critical w
 
     with computation(FORWARD), interval(0, 1):
         factor = 0.0
@@ -418,7 +418,7 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
             scheme_config: GF2020 scheme controls.
         """
         super().__init__(stencil_factory)
-        
+
         self._config = config
         self._scheme_config = scheme_config
         self._locals = TriggeringLocals.make_locals(quantity_factory)

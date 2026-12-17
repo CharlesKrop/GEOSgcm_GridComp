@@ -134,10 +134,7 @@ def _satur_spec_hum(temperature: Float, pressure: Float) -> Float:
     r2es = 611.21 * rd / rv
     rtice = rtt - 23.0
     alpha = min(1.0, ((max(rtice, min(rtt, temperature)) - rtice) * (1.0 / (rtt - rtice))) ** 2)
-    e = r2es * (
-        alpha * exp(17.502 * (temperature - rtt) / (temperature - 32.19))
-        + (1.0 - alpha) * exp(22.587 * (temperature - rtt) / (temperature + 0.7))
-    )
+    e = r2es * (alpha * exp(17.502 * (temperature - rtt) / (temperature - 32.19)) + (1.0 - alpha) * exp(22.587 * (temperature - rtt) / (temperature + 0.7)))
     qsat = e / (100.0 * pressure)
     if 1.0 - retv * qsat > 0.0:
         result = qsat * (1.0 / (1.0 - retv * qsat))
@@ -176,10 +173,7 @@ def _get_interp(q_old: Float, t_old: Float, pressure: Float) -> tuple[Float, Flo
     while iteration < 2:
         ptare = pt
         alpha = min(1.0, ((max(rtice, min(rtt, ptare)) - rtice) * (1.0 / (rtt - rtice))) ** 2)
-        e = r2es * (
-            alpha * exp(17.502 * (ptare - rtt) / (ptare - 32.19))
-            + (1.0 - alpha) * exp(22.587 * (ptare - rtt) / (ptare + 0.7))
-        )
+        e = r2es * (alpha * exp(17.502 * (ptare - rtt) / (ptare - 32.19)) + (1.0 - alpha) * exp(22.587 * (ptare - rtt) / (ptare + 0.7)))
         zqsat = e * zqp
         zcor = 1.0 / (1.0 - retv * zqsat)
         zqsat = zqsat * zcor
