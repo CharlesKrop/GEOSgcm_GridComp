@@ -3,6 +3,8 @@ from dataclasses import dataclass, field
 import numpy as np
 from ndsl.dsl.typing import Bool, Float, Int
 
+from pyMoist.convection.gf.config import GFConfig
+
 
 @dataclass
 class GeneralSchemeTogglesAndNumerics:
@@ -130,7 +132,7 @@ class CumulusParameterizationConfig:
     internal: InternalHardcodedConstants = field(default_factory=InternalHardcodedConstants)
 
 
-def check_config(config: CumulusParameterizationConfig) -> None:
+def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> None:
     """Reject unsupported scheme-level options.
 
     The plume core is incomplete for all configurations, including the
@@ -138,12 +140,15 @@ def check_config(config: CumulusParameterizationConfig) -> None:
 
     Args:
         config: Cumulus parameterization controls.
+        gf_config: GF interface and shared-physics settings.
 
     Raises:
         NotImplementedError: One or more unsupported options were requested.
     """
     expected_values = (
+        ("USE_CUP_2M_MOISTURE", gf_config.USE_CUP_2M_MOISTURE, False),
         ("FIX_NEGATIVES", config.general.FIX_NEGATIVES, False),
+        ("USE_INV_LAYERS", config.general.USE_INV_LAYERS, False),
         ("USE_CLOUD_DISSIPATION", config.triggers.USE_CLOUD_DISSIPATION, 0.0),
         ("FIRST_GUESS_W", config.internal.FIRST_GUESS_W, False),
         ("COUPL_MPHYSICS", config.internal.COUPL_MPHYSICS, True),
@@ -155,10 +160,13 @@ def check_config(config: CumulusParameterizationConfig) -> None:
         ("OUTPUT_SOUND", config.general.OUTPUT_SOUND, 0),
         ("USE_WETBULB", config.triggers.USE_WETBULB, 0),
         ("USE_RANDOM_NUM", config.triggers.USE_RANDOM_NUM, 0.0),
+        ("ZERO_DIFF_LAND", config.triggers.ZERO_DIFF_LAND, 0),
     )
     failures = [f"{name}={actual!r}: expected {expected!r}" for name, actual, expected in expected_values if actual != expected]
     if config.general.CLEV_GRID not in (0, 1, 2):
         failures.append(f"CLEV_GRID={config.general.CLEV_GRID}: expected 0, 1, or 2")
+    if config.triggers.FRAC_MODIS == 1 and gf_config.ICE_FRACTION_POLYNOMIAL not in (1, 2, 3):
+        failures.append(f"ICE_FRACTION_POLYNOMIAL={gf_config.ICE_FRACTION_POLYNOMIAL}: expected 1, 2, or 3 when FRAC_MODIS=1")
 
     if failures:
         raise NotImplementedError("Unsupported cumulus parameterization configuration:\n  - " + "\n  - ".join(failures))

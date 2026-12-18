@@ -17,7 +17,7 @@ TENDENCY_DIM = "gf_tendency_component"
 
 @dataclasses.dataclass
 class EnvironmentLocals:
-    """CUP_gf environment, including cloud-level and forced profiles."""
+    """Parameterization environment, including cloud-level and forced profiles."""
 
     he: Local = dataclasses.field(
         metadata={
@@ -317,7 +317,7 @@ class PlumeForcingLocals:
 
 @dataclasses.dataclass
 class ModifiedEnvironmentLocals:
-    """CUP_gf modified (x-prefixed) environment and cloud-level profiles."""
+    """Modified (x-prefixed) environment and cloud-level profiles."""
 
     xhe: Local = dataclasses.field(
         metadata={
@@ -1463,7 +1463,7 @@ class ClosureLocals:
 
 @dataclasses.dataclass
 class TransportLocals:
-    """CUP_gf transport, precipitation and two-moment work profiles."""
+    """Transport, precipitation and two-moment work profiles."""
 
     mentrd_rate: Local = dataclasses.field(
         metadata={
@@ -2009,7 +2009,7 @@ class CumulusParameterizationCoreLocals(LocalState):
 
 @dataclasses.dataclass
 class CumulusParameterizationCoreTracerLocals(LocalState):
-    """CUP_gf chemistry work arrays for a single plume."""
+    """Chemistry work arrays for a single plume."""
 
     cloud_levels: Local = dataclasses.field(
         metadata={

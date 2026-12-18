@@ -9,7 +9,7 @@ from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
-from pyMoist.convection.gf.cumulus_parameterization.core.shared import get_cloud_bc
+from pyMoist.convection.gf.cumulus_parameterization.core.shared import get_cloud_bc, source_moist_static_energy
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldPlume, IntFieldIJPlume
 
 
@@ -355,52 +355,8 @@ def _dynamic_temperature_trigger(
             temperature_perturbation = max(-2.0, min(4.64 * wkflcl ** (1.0 / 3.0), 2.0))
 
 
-def _source_moist_static_energy(
-    plume: Int,
-    layer_depth: Float,
-    error_code: IntFieldIJPlume,
-    origin_level: IntFieldIJPlume,
-    ocean_fraction: FloatFieldIJ,
-    pressure: FloatField,
-    moist_static_energy: FloatField,
-    forced_moist_static_energy: FloatField,
-    temperature_perturbation: FloatField,
-    vapor_excess: FloatFieldIJ,
-    temperature_excess: FloatFieldIJ,
-    additive_buoyancy: FloatFieldIJ,
-    hkb: FloatFieldIJ,
-    hkbo: FloatFieldIJ,
-) -> None:
-    """Calculate current and forced source-parcel moist static energies.
-
-    Args:
-        plume: Plume index.
-        layer_depth: Source-layer averaging depth [hPa].
-        error_code: Input per-plume column error codes.
-        origin_level: Input zero-based source level by plume.
-        ocean_fraction: Input ocean fraction.
-        pressure: Input model-level pressure [hPa].
-        moist_static_energy: Input cloud-level moist static energy [J kg-1].
-        forced_moist_static_energy: Input forced cloud-level moist static energy [J kg-1].
-        temperature_perturbation: Input temperature perturbation profile [K].
-        vapor_excess: Input source-parcel vapor excess [kg kg-1].
-        temperature_excess: Input source-parcel temperature excess [K].
-        additive_buoyancy: Input cold-pool buoyancy [J kg-1].
-        hkb: Output current source-parcel moist static energy [J kg-1].
-        hkbo: Output forced source-parcel moist static energy [J kg-1].
-    """
-    from __externals__ import BC_METH, CP, XLV, k_end
-
-    with computation(FORWARD), interval(0, 1):
-        if error_code[0, 0][plume] == 0:
-            origin = origin_level[0, 0][plume]
-            additive = (XLV * vapor_excess + CP * temperature_excess) + additive_buoyancy
-            hkb = get_cloud_bc(moist_static_energy, pressure, temperature_perturbation, origin, ocean_fraction, BC_METH, layer_depth, k_end, additive, True)
-            hkbo = get_cloud_bc(forced_moist_static_energy, pressure, temperature_perturbation, origin, ocean_fraction, BC_METH, layer_depth, k_end, additive, True)
-
-
 class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
-    """Calculate source levels, triggering, and source-parcel conditions."""
+    """Run section 3: convective triggering and vertical bounds."""
 
     def __init__(
         self,
@@ -444,7 +400,7 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
             externals={"ADV_TRIGGER": scheme_config.triggers.ADV_TRIGGER, "GRAV": MAPL_GRAV},
         )
         self._source_moist_static_energy = stencil_factory.from_dims_halo(
-            func=_source_moist_static_energy,
+            func=source_moist_static_energy,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"BC_METH": config.BC_METH, "CP": constants.CP, "XLV": constants.XLV},
         )
@@ -542,6 +498,7 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
         elif plume == constants.MID:
             layer_depth = self._config.AVE_LAYER_MD
 
+        # 3. Convective triggering & vertical bounds.
         # Determine source layer, detrainment level, and maximum-energy origin.
         self._find_source_levels(
             plume,
@@ -565,7 +522,7 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
             environment_po_cup,
             closure_p_cwv_ave,
         )
-        # Cold pool parameterization & convective memory (deep only).
+        # 3.1 Cold pool parameterization & convective memory (deep only).
         if self._scheme_config.triggers.CONVECTION_TRACER == 1 and plume == constants.DEEP:
             self._cold_pool_memory(
                 plume,
@@ -590,7 +547,7 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
                 self._locals.entrainment_multiplier,
                 entrainment,
             )
-        # Determine lifting condensation level (LCL).
+        # 3.2 Determine lifting condensation level (LCL).
         self._lifting_condensation_level(
             plume,
             layer_depth,
@@ -608,7 +565,7 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
             forcing_temperature_excess,
             lcl_level,
         )
-        # Dynamic temperature trigger (Kain-Fritsch 2004).
+        # 3.3 Dynamic temperature trigger (Kain-Fritsch 2004).
         self._dynamic_temperature_trigger(
             plume,
             error_code,
@@ -620,7 +577,7 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
             plume_environment_density,
             plume_environment_temperature_perturbation,
         )
-        # Initial moist static energy of source parcels.
+        # 3.4 Initial moist static energy of source parcels.
         self._source_moist_static_energy(
             plume,
             layer_depth,

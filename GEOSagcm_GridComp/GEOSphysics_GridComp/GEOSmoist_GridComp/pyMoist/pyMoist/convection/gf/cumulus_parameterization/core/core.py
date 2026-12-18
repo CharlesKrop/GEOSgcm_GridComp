@@ -61,28 +61,28 @@ class CumulusParameterizationCore(NDSLRuntime):
             else None
         )
 
-        # Scheme parameters & initialization
+        # 1. Scheme parameters & initialization.
         self._scheme_parameters_and_initialization = SchemeParametersAndInitialization(stencil_factory, config, scheme_config)
 
-        # Environmental thermodynamics & profiles
+        # 2. Environmental thermodynamics & profiles.
         self._environmental_thermodynamics_and_profiles = EnvironmentalThermodynamicsAndProfiles(stencil_factory, quantity_factory, config, scheme_config)
 
-        # Convective triggering & vertical bounds
+        # 3. Convective triggering & vertical bounds.
         self._convective_triggering_and_vertical_bounds = ConvectiveTriggeringAndVerticalBounds(stencil_factory, quantity_factory, config, scheme_config)
 
-        # Updraft plume model & boundary determination
+        # 4. Updraft plume model & boundary determination.
         self._updraft_plume_model_and_boundary_determination = UpdraftPlumeModelAndBoundaryDetermination(stencil_factory)
 
-        # Downdraft plume model
+        # 5. Downdraft plume model.
         self._downdraft_plume_model = DowndraftPlumeModel(stencil_factory)
 
-        # Closure & cloud work function (CAPE/CIN)
+        # 6. Closure & cloud work function (CAPE/CIN).
         self._closure_and_cloud_work_function = ClosureAndCloudWorkFunction(stencil_factory)
 
-        # Environmental feedbacks & mass conservation
+        # 7. Environmental feedbacks & mass conservation.
         self._environmental_feedbacks_and_mass_conservation = EnvironmentalFeedbacksAndMassConservation(stencil_factory)
 
-        # Grid-scale feedbacks & chemistry transport
+        # 8. Grid-scale feedbacks & chemistry transport.
         self._grid_scale_feedbacks_and_chemistry_transport = GridScaleFeedbacksAndChemistryTransport(stencil_factory)
 
     def __call__(
@@ -168,7 +168,7 @@ class CumulusParameterizationCore(NDSLRuntime):
             lcl_level: Output zero-based LCL by plume. Shape: [I, J, PLUME].
             plume_environment_omega: Input pressure velocity [Pa s-1]. Shape: [I, J, K].
         """
-        # Plume iteration loop (call CUP_gf for deep, mid, shallow).
+        # GF2020 driver: iterate over deep, mid, and shallow plumes.
         for ii_plume in range(constants.NUMBER_OF_PLUMES):
             # Set processing order and skip inactive plumes.
             if ii_plume == 0:
@@ -188,7 +188,7 @@ class CumulusParameterizationCore(NDSLRuntime):
                 or (plume == constants.SHALLOW and self._config.SHALLOW == self._scheme_config.internal.ON)
                 or (plume == constants.MID and self._config.CONGESTUS == self._scheme_config.internal.ON)
             ):
-                # Scheme parameters & initialization.
+                # GF2020 driver preparation; 1. Scheme parameters & initialization.
                 self._scheme_parameters_and_initialization(
                     plume=plume,
                     ocean_fraction=ocean_fraction,
@@ -266,7 +266,7 @@ class CumulusParameterizationCore(NDSLRuntime):
                     closure_random=self._locals.closure.random,
                 )
 
-                # Environmental thermodynamics & profiles.
+                # 2. Environmental thermodynamics & profiles.
                 self._environmental_thermodynamics_and_profiles(
                     plume=plume,
                     error_code=error_code,
@@ -314,7 +314,7 @@ class CumulusParameterizationCore(NDSLRuntime):
                     surface_type=surface_type,
                 )
 
-                # Convective triggering & vertical bounds.
+                # 3. Convective triggering & vertical bounds.
                 self._convective_triggering_and_vertical_bounds(
                     plume=plume,
                     error_code=error_code,
@@ -358,4 +358,5 @@ class CumulusParameterizationCore(NDSLRuntime):
                     closure_hkbo=self._locals.closure.hkbo,
                 )
 
-                # Remaining CUP_gf sections and post-call plume work are not implemented.
+                # 4. Updraft plume model & boundary determination.
+                # Remaining parameterization sections and post-call plume work are not implemented.

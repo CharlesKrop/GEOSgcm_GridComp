@@ -931,7 +931,7 @@ class GF2020Finalize(NDSLRuntime):
 
     - GF_Run
         - GF2020_INTERFACE
-            - GF2020_DRV beginning at the end (outside) of the of the plume loop (after the call to CUP_gf)
+            - GF2020_DRV beginning at the end (outside) of the plume loop, after the parameterization call
 
     This python implementation simplifies this structure by bringing all setup calculations to the same level.
     An effort has been made to reduce duplicate/unnecessary locals where possible, but some have been retained

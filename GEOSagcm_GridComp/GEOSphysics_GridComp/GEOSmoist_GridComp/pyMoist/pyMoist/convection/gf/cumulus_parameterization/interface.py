@@ -46,7 +46,7 @@ class CumulusParameterizationInterface(NDSLRuntime):
 
         if cumulus_parameterization_config is None:
             cumulus_parameterization_config = CumulusParameterizationConfig()
-        check_config(cumulus_parameterization_config)
+        check_config(cumulus_parameterization_config, config)
 
         if number_of_tracers is None:
             number_of_tracers = quantity_factory.sizer.data_dimensions.get(CONVECTION_TRACER_DIM)

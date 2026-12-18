@@ -1,11 +1,11 @@
 from ndsl import NDSLRuntime, StencilFactory, ndsl_log
 
 
-# Environmental feedbacks & mass conservation
+# 7. Environmental feedbacks & mass conservation.
 
 
 class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
-    """Skeleton for CUP_gf environmental feedback and mass conservation."""
+    """Skeleton for section 7: environmental feedback and mass conservation."""
 
     def __init__(self, stencil_factory: StencilFactory) -> None:
         """Initialize the section.
@@ -20,10 +20,10 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
         # Calculate downdraft evaporation efficiency.
         # For each downdraft efficiency ensemble member:
         # Check mass conservation and reset environmental tendencies.
-        # Vertical discretization feedback forms.
+        # 7.1 Vertical discretization feedback forms.
         # Microphysics subsidence smoothing and tendency smoothing.
         # Apply tendencies to environmental profiles.
         # Moist static energy inside cloud and normalized condensate arrays.
         # Calculate cloud base mass flux based on closure.
-        # Two-moment split and number tendencies.
+        # 7.2 Two-moment split and number tendencies.
         ndsl_log.warning("GF2020 environmental feedbacks and mass conservation are not implemented.")

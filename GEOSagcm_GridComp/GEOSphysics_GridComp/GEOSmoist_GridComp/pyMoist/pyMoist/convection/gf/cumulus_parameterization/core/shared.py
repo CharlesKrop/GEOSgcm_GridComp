@@ -91,6 +91,50 @@ def get_cloud_bc(
     return result + additive
 
 
+def source_moist_static_energy(
+    plume: Int,
+    layer_depth: Float,
+    error_code: IntFieldIJPlume,
+    origin_level: IntFieldIJPlume,
+    ocean_fraction: FloatFieldIJ,
+    pressure: FloatField,
+    moist_static_energy: FloatField,
+    forced_moist_static_energy: FloatField,
+    temperature_perturbation: FloatField,
+    vapor_excess: FloatFieldIJ,
+    temperature_excess: FloatFieldIJ,
+    additive_buoyancy: FloatFieldIJ,
+    hkb: FloatFieldIJ,
+    hkbo: FloatFieldIJ,
+) -> None:
+    """Calculate current and forced source-parcel moist static energies.
+
+    Args:
+        plume: Plume index.
+        layer_depth: Source-layer averaging depth [hPa].
+        error_code: Input per-plume column error codes.
+        origin_level: Input zero-based source level by plume.
+        ocean_fraction: Input ocean fraction.
+        pressure: Input model-level pressure [hPa].
+        moist_static_energy: Input cloud-level moist static energy [J kg-1].
+        forced_moist_static_energy: Input forced cloud-level moist static energy [J kg-1].
+        temperature_perturbation: Input temperature perturbation profile [K].
+        vapor_excess: Input source-parcel vapor excess [kg kg-1].
+        temperature_excess: Input source-parcel temperature excess [K].
+        additive_buoyancy: Input cold-pool buoyancy [J kg-1].
+        hkb: Input/output current source-parcel energy [J kg-1]; unchanged in error columns.
+        hkbo: Input/output forced source-parcel energy [J kg-1]; unchanged in error columns.
+    """
+    from __externals__ import BC_METH, CP, XLV, k_end
+
+    with computation(FORWARD), interval(0, 1):
+        if error_code[0, 0][plume] == 0:
+            origin = origin_level[0, 0][plume]
+            additive = (XLV * vapor_excess + CP * temperature_excess) + additive_buoyancy
+            hkb = get_cloud_bc(moist_static_energy, pressure, temperature_perturbation, origin, ocean_fraction, BC_METH, layer_depth, k_end, additive, True)
+            hkbo = get_cloud_bc(forced_moist_static_energy, pressure, temperature_perturbation, origin, ocean_fraction, BC_METH, layer_depth, k_end, additive, True)
+
+
 @function
 def _satvap(temperature: Float) -> Float:
     """Calculate saturation vapor pressure in hPa, as in Fortran ``satvap``.

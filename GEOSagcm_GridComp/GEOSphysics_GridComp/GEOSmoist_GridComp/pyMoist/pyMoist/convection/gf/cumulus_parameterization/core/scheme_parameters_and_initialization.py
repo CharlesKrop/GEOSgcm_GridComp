@@ -463,7 +463,7 @@ def _zero_random(random: FloatFieldIJ) -> None:
 
 
 class SchemeParametersAndInitialization(NDSLRuntime):
-    """Prepare a plume and initialize the first section of ``CUP_gf``."""
+    """Prepare a plume and run section 1: scheme parameters and initialization."""
 
     def __init__(
         self,
@@ -660,7 +660,7 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             scale_dependence: Input/output scale factors by plume. Shape: [I, J, PLUME].
             closure_random: Output random perturbation. Shape: [I, J].
         """
-        # Setup temperature and moisture excess for trigger.
+        # GF2020 driver: setup temperature and moisture excess for trigger.
         self._trigger_excess(
             plume,
             self._scheme_config.physics.CUM_USE_EXCESS[0],
@@ -672,7 +672,7 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             forcing_temperature_excess,
             forcing_vapor_excess,
         )
-        # Apply implicit PBL/radiation tendencies to thermodynamic profiles.
+        # GF2020 driver: apply implicit PBL/radiation tendencies to thermodynamic profiles.
         self._thermodynamic_forcing(
             self._config.DTIME,
             plume_environment_t,
@@ -687,6 +687,7 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             forcing_boundary_layer_vapor,
             forcing_moist_static_energy_tendency,
         )
+        # 1. Scheme parameters & initialization.
         # Convection physical limits & triggers.
         self._physical_limits(
             plume,

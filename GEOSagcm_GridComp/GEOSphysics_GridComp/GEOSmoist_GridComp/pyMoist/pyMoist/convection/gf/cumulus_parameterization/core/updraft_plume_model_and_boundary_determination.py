@@ -1,11 +1,8 @@
 from ndsl import NDSLRuntime, StencilFactory, ndsl_log
 
 
-# Updraft plume model & boundary determination
-
-
 class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
-    """Skeleton for CUP_gf updrafts and cloud boundaries."""
+    """Skeleton for section 4: updraft plume model and boundary determination."""
 
     def __init__(self, stencil_factory: StencilFactory) -> None:
         """Initialize the section.
@@ -17,11 +14,15 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
 
     def __call__(self) -> None:
         """Run the future updraft and cloud-boundary calculations."""
-        # Updraft entrainment and detrainment profiles.
-        # Determine convective cloud base (kbcon) and top limits (ktop).
-        # Apply physical bounds checks.
-        # Updraft initiation and first guess thermodynamics.
-        # Updraft microphysics & vertical velocity.
-        # Final updraft moist static energy & momentum budget.
-        # Final updraft vertical velocity (if not first guess).
+        # 4.1 Updraft entrainment and detrainment profiles.
+        # 4.2 Determine convective cloud base and top limits.
+        # Setup initial downdraft profile parameters.
+        # Update source parcels.
+        # Identify stable layers to increase detrainment.
+        # Calculate the normalized updraft mass flux profile.
+        # 4.3 Apply physical bounds checks.
+        # 4.4 Updraft initiation and first guess thermodynamics.
+        # 4.5 Updraft microphysics & vertical velocity.
+        # 4.6 Final updraft moist static energy & momentum budget.
+        # 4.7 Final updraft vertical velocity (if not first guess).
         ndsl_log.warning("GF2020 updraft plume model and boundary determination are not implemented.")

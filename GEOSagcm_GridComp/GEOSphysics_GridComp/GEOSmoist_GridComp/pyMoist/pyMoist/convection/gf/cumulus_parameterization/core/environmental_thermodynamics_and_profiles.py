@@ -120,7 +120,7 @@ def _partition_liquid_ice(
 
 
 class EnvironmentalThermodynamicsAndProfiles(NDSLRuntime):
-    """Calculate environmental and cloud-level profiles for one plume."""
+    """Run section 2: environmental thermodynamics and profiles."""
 
     def __init__(
         self,
@@ -267,6 +267,7 @@ class EnvironmentalThermodynamicsAndProfiles(NDSLRuntime):
             surface_type: Input surface category. Shape: [I, J].
         """
 
+        # 2. Environmental thermodynamics & profiles.
         # Calculate moist static energy, heights, and saturation profiles.
         self._cup_env(
             plume, error_code, plume_environment_t, plume_environment_vapor, plume_environment_pressure, environment_z, environment_qes, environment_he, environment_hes
