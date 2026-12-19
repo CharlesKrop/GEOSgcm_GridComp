@@ -165,6 +165,8 @@ def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> 
     failures = [f"{name}={actual!r}: expected {expected!r}" for name, actual, expected in expected_values if actual != expected]
     if config.general.CLEV_GRID not in (0, 1, 2):
         failures.append(f"CLEV_GRID={config.general.CLEV_GRID}: expected 0, 1, or 2")
+    if config.triggers.AUTOCONV not in (1, 2, 3, 4, 5, 6, 7):
+        failures.append(f"AUTOCONV={config.triggers.AUTOCONV}: expected 1 through 7")
     if config.triggers.FRAC_MODIS == 1 and gf_config.ICE_FRACTION_POLYNOMIAL not in (1, 2, 3):
         failures.append(f"ICE_FRACTION_POLYNOMIAL={gf_config.ICE_FRACTION_POLYNOMIAL}: expected 1, 2, or 3 when FRAC_MODIS=1")
 

@@ -71,7 +71,9 @@ class CumulusParameterizationCore(NDSLRuntime):
         self._convective_triggering_and_vertical_bounds = ConvectiveTriggeringAndVerticalBounds(stencil_factory, quantity_factory, config, scheme_config)
 
         # 4. Updraft plume model & boundary determination.
-        self._updraft_plume_model_and_boundary_determination = UpdraftPlumeModelAndBoundaryDetermination(stencil_factory)
+        self._updraft_plume_model_and_boundary_determination = UpdraftPlumeModelAndBoundaryDetermination(
+            stencil_factory, quantity_factory, config, scheme_config
+        )
 
         # 5. Downdraft plume model.
         self._downdraft_plume_model = DowndraftPlumeModel(stencil_factory)
@@ -125,6 +127,20 @@ class CumulusParameterizationCore(NDSLRuntime):
         plume_environment_temperature_perturbation: Local,
         lcl_level: Local,
         plume_environment_omega: Local,
+        cloud_base_level: Local,
+        cloud_top_level: Local,
+        stable_level: Local,
+        updraft_mass_flux: Local,
+        updraft_entrainment: Local,
+        updraft_detrainment: Local,
+        ccn: Local,
+        velocity_scale: Local,
+        updraft_condensate: Local,
+        updraft_precipitation: Local,
+        integrated_precipitation: Local,
+        deep_velocity: Local,
+        shallow_velocity: Local,
+        mid_velocity: Local,
     ) -> None:
         """Run the implemented portion of the plume loop.
 
@@ -167,6 +183,20 @@ class CumulusParameterizationCore(NDSLRuntime):
             plume_environment_temperature_perturbation: Input/output temperature perturbation profile [K]. Shape: [I, J, K].
             lcl_level: Output zero-based LCL by plume. Shape: [I, J, PLUME].
             plume_environment_omega: Input pressure velocity [Pa s-1]. Shape: [I, J, K].
+            cloud_base_level: Output zero-based cloud base by plume. Shape: [I, J, PLUME].
+            cloud_top_level: Output zero-based cloud top by plume. Shape: [I, J, PLUME].
+            stable_level: Output zero-based stable level by plume. Shape: [I, J, PLUME].
+            updraft_mass_flux: Input/output normalized updraft mass flux. Shape: [I, J, K, PLUME].
+            updraft_entrainment: Input/output lateral updraft entrainment. Shape: [I, J, K, PLUME].
+            updraft_detrainment: Input/output lateral updraft detrainment. Shape: [I, J, K, PLUME].
+            ccn: Input cloud condensation nuclei concentration [cm-3]. Shape: [I, J, K].
+            velocity_scale: Input boundary-layer velocity scale [m s-1]. Shape: [I, J].
+            updraft_condensate: Input/output retained condensate. Shape: [I, J, K, PLUME].
+            updraft_precipitation: Input/output normalized precipitation. Shape: [I, J, K, PLUME].
+            integrated_precipitation: Input/output integrated precipitation. Shape: [I, J, PLUME].
+            deep_velocity: Input/output deep-plume vertical velocity [m s-1]. Shape: [I, J, K].
+            shallow_velocity: Input/output shallow-plume vertical velocity [m s-1]. Shape: [I, J, K].
+            mid_velocity: Input/output mid-plume vertical velocity [m s-1]. Shape: [I, J, K].
         """
         # GF2020 driver: iterate over deep, mid, and shallow plumes.
         for ii_plume in range(constants.NUMBER_OF_PLUMES):
@@ -359,4 +389,101 @@ class CumulusParameterizationCore(NDSLRuntime):
                 )
 
                 # 4. Updraft plume model & boundary determination.
-                # Remaining parameterization sections and post-call plume work are not implemented.
+                self._updraft_plume_model_and_boundary_determination(
+                    plume=plume,
+                    error_code=error_code,
+                    lcl_level=lcl_level,
+                    forced_vapor_cloud=self._locals.environment.qo_cup,
+                    forced_saturation_vapor_cloud=self._locals.environment.qeso_cup,
+                    forced_pressure_cloud=self._locals.environment.po_cup,
+                    entrainment=entrainment,
+                    detrainment=self._locals.transport.cd,
+                    origin_level=updraft_origin_level,
+                    max_origin_level=self._locals.plume.kbmax,
+                    cloud_base=cloud_base_level,
+                    cloud_top=cloud_top_level,
+                    start_level=self._locals.plume.start_level,
+                    cap_max=self._locals.closure.cap_max,
+                    cap_increment=self._locals.closure.cap_max_increment,
+                    ocean_fraction=ocean_fraction,
+                    pressure=plume_environment_pressure,
+                    cloud_height=self._locals.environment.zo_cup,
+                    energy_cloud=self._locals.environment.he_cup,
+                    environment_energy=self._locals.environment.he,
+                    saturated_energy_cloud=self._locals.environment.hes_cup,
+                    forced_energy=self._locals.environment.heo,
+                    forced_energy_cloud=self._locals.environment.heo_cup,
+                    forced_saturation_energy_cloud=self._locals.environment.heso_cup,
+                    forced_vapor=self._locals.forcing.vapor,
+                    saturation_vapor=self._locals.environment.qeso,
+                    temperature_perturbation=plume_environment_temperature_perturbation,
+                    vapor_excess=self._locals.forcing.vapor_excess,
+                    temperature_excess=self._locals.forcing.temperature_excess,
+                    additive_buoyancy=self._locals.closure.x_add_buoy,
+                    source_energy=self._locals.closure.hkb,
+                    forced_source_energy=self._locals.closure.hkbo,
+                    negative_buoyancy_depth=self._locals.closure.depth_neg_buoy,
+                    base_relative_humidity=self._locals.closure.frh_bcon,
+                    scale_dependence=scale_dependence,
+                    downdraft_rate=self._locals.transport.mentrd_rate,
+                    downdraft_detrainment=self._locals.transport.cdd,
+                    downdraft_scale=self._locals.closure.sigd,
+                    stable_level_limit=stable_level_mid,
+                    stable_level=stable_level,
+                    energy_profile=self._locals.transport.hcot,
+                    min_top_height=self._locals.plume.z_cloud_top_min,
+                    max_top_height=self._locals.plume.z_cloud_top_max,
+                    min_depth=self._locals.plume.depth_min,
+                    pbl_level=pbl_level,
+                    surface_pressure=plume_surface_pressure,
+                    cloud_u=self._locals.environment.u_cup,
+                    cloud_v=self._locals.environment.v_cup,
+                    environment_u=plume_environment_u,
+                    environment_v=plume_environment_v,
+                    random=self._locals.closure.random,
+                    momentum_factor=self._locals.closure.lambau_dp,
+                    mass_flux=self._locals.plume.zuo,
+                    current_flux=self._locals.plume.zu,
+                    modified_flux=self._locals.plume.xzu,
+                    forced_entrainment=self._locals.plume.up_massentro,
+                    forced_detrainment=self._locals.plume.up_massdetro,
+                    mass_entrainment=self._locals.plume.up_massentr,
+                    mass_detrainment=self._locals.plume.up_massdetr,
+                    momentum_entrainment=self._locals.plume.up_massentru,
+                    momentum_detrainment=self._locals.plume.up_massdetru,
+                    energy=self._locals.plume.hc,
+                    forced_cloud_energy=self._locals.plume.hco,
+                    updraft_u=self._locals.plume.uc,
+                    updraft_v=self._locals.plume.vc,
+                    buoyancy=self._locals.plume.dbyo,
+                    stored_mass_flux=updraft_mass_flux,
+                    stored_entrainment=updraft_entrainment,
+                    stored_detrainment=updraft_detrainment,
+                    c1d=self._locals.transport.c1d,
+                    ccn=ccn,
+                    convection_fraction=convection_fraction,
+                    surface_type=surface_type,
+                    velocity_scale=velocity_scale,
+                    forced_temperature_cloud=self._locals.environment.tn_cup,
+                    temperature_cloud=self._locals.environment.t_cup,
+                    gamma_cloud=self._locals.environment.gammao_cup,
+                    updraft_vapor=self._locals.plume.qco,
+                    updraft_condensate=updraft_condensate,
+                    updraft_precipitation=updraft_precipitation,
+                    integrated_precipitation=integrated_precipitation,
+                    condensate_before_rain=self._locals.transport.clw_all,
+                    updraft_temperature=self._locals.transport.tempco,
+                    condensate_integral=self._locals.closure.psum,
+                    condensate_integral_h=self._locals.closure.psumh,
+                    mean_velocity=self._locals.closure.vvel1d,
+                    deep_velocity=deep_velocity,
+                    shallow_velocity=shallow_velocity,
+                    mid_velocity=mid_velocity,
+                    liquid_fraction=self._locals.transport.p_liq_ice,
+                    effective_liquid_fraction=self._locals.transport.p_liq_eff,
+                    effective_ice_fraction=self._locals.transport.pice_cloud_eff,
+                    melting=self._locals.transport.melting,
+                    convective_cloud_water=self._locals.transport.cupclw,
+                )
+
+                # Sections 5–8 and post-call plume work remain unimplemented.

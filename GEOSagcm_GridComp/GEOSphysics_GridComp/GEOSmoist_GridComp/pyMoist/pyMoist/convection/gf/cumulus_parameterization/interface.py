@@ -262,6 +262,20 @@ class CumulusParameterizationInterface(NDSLRuntime):
                 plume_environment_temperature_perturbation=self._locals.plume_environment.temperature_perturbation,
                 lcl_level=self._locals.lcl_level,
                 plume_environment_omega=self._locals.plume_environment.omega,
+                cloud_base_level=self._locals.cloud_base_level,
+                cloud_top_level=self._locals.cloud_top_level,
+                stable_level=self._locals.stable_level,
+                updraft_mass_flux=self._locals.updraft_mass_flux,
+                updraft_entrainment=self._locals.updraft_entrainment,
+                updraft_detrainment=self._locals.updraft_detrainment,
+                ccn=self._locals.ccn,
+                velocity_scale=self._locals.plume_surface.velocity_scale,
+                updraft_condensate=self._locals.updraft_liquid,
+                updraft_precipitation=self._locals.updraft_precipitation,
+                integrated_precipitation=self._locals.integrated_condensate,
+                deep_velocity=self._locals.w_subgrid_deep,
+                shallow_velocity=self._locals.w_subgrid_shallow,
+                mid_velocity=self._locals.w_subgrid_mid,
             )
 
             # handle output of the cumulus parameterization core
