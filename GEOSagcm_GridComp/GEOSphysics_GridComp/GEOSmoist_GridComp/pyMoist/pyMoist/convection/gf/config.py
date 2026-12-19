@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from ndsl import ndsl_log
 from ndsl.dsl.typing import Bool, Float, Int
 
 
@@ -111,29 +112,55 @@ class GFConfig:
     """Enable the convective-cloud correction."""
 
 
-def check_config(config: GFConfig) -> None:
-    """Reject GF options whose required paths have not been implemented.
+# Recorded in v11.11.0/GF-Config.nc.
+GF_TESTED_VALUES = {
+    "USE_GF2020": {1},
+    "USE_CUP_2M_MOISTURE": {False},
+    "REPORT_GF_NEGATIVES": {False},
+    "GF_ENV_SETTING": {1},
+    "BC_METH": {1},
+    "USE_SCALE_DEP": {1},
+    "STOCHASTIC_CNV": {False},
+}
 
-    The plume core and post-plume feedback are incomplete for all
-    configurations; this check does not imply that the remaining options
-    constitute a complete implementation.
+GF_IMPLEMENTED_UNTESTED_VALUES = {
+    "GF_ENV_SETTING": {0},
+    "BC_METH": {0},
+    "USE_SCALE_DEP": {0},
+    "STOCHASTIC_CNV": {True},
+}
+
+GF_UNIMPLEMENTED_VALUES = {
+    "USE_GF2020": {0},
+    "USE_CUP_2M_MOISTURE": {True},
+    "REPORT_GF_NEGATIVES": {True},
+}
+
+
+def check_config(config: GFConfig) -> None:
+    """Report GF settings against the tested and implemented-value sets.
 
     Args:
         config: GF interface and shared scheme configuration.
 
     Raises:
-        NotImplementedError: One or more unsupported options were requested.
+        NotImplementedError: A requested value is not implemented.
     """
-    failures = []
+    unimplemented = []
+    untested = []
+    for name in GF_TESTED_VALUES:
+        value = getattr(config, name)
+        if value in GF_UNIMPLEMENTED_VALUES.get(name, ()):
+            unimplemented.append(f"{name}={value}")
+        elif value in GF_IMPLEMENTED_UNTESTED_VALUES.get(name, ()):
+            untested.append(f"{name}={value}")
+        elif value not in GF_TESTED_VALUES[name]:
+            unimplemented.append(f"{name}={value} (unsupported value)")
 
-    if config.USE_GF2020 != 1:
-        failures.append(f"USE_GF2020={config.USE_GF2020}: the legacy GF scheme is not implemented")
-    if config.USE_CUP_2M_MOISTURE:
-        failures.append("USE_CUP_2M_MOISTURE=True: two-moment plume microphysics is not implemented")
-    if config.GF_ENV_SETTING not in (0, 1):
-        failures.append(f"GF_ENV_SETTING={config.GF_ENV_SETTING!r}: expected 0 (current) or 1 (dynamics)")
-    if config.BC_METH not in (0, 1):
-        failures.append(f"BC_METH={config.BC_METH!r}: expected 0 or 1")
-
-    if failures:
-        raise NotImplementedError("Unsupported GF configuration:\n  - " + "\n  - ".join(failures))
+    if untested:
+        ndsl_log.warning(
+            "Implemented GF configuration values not requested by "
+            "v11.11.0/GF-Config.nc:\n  - " + "\n  - ".join(untested)
+        )
+    if unimplemented:
+        raise NotImplementedError("Unsupported GF configuration:\n  - " + "\n  - ".join(unimplemented))

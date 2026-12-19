@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 
 import numpy as np
+from ndsl import ndsl_log
 from ndsl.dsl.typing import Bool, Float, Int
 
 from pyMoist.convection.gf.config import GFConfig
@@ -132,43 +133,127 @@ class CumulusParameterizationConfig:
     internal: InternalHardcodedConstants = field(default_factory=InternalHardcodedConstants)
 
 
-def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> None:
-    """Reject unsupported scheme-level options.
+# Recorded in v11.11.0/GF2020-Config.nc.
+CUMULUS_TESTED_VALUES = {
+    "USE_CUP_2M_MOISTURE": {False},
+    "FIX_NEGATIVES": {False},
+    "USE_INV_LAYERS": {False},
+    "USE_SMOOTH_TEND": {0},
+    "USE_CLOUD_DISSIPATION": {0.0},
+    "USE_GUSTINESS": {0.0},
+    "DCAPE_THRESHOLD": {0.0},
+    "FIRST_GUESS_W": {False},
+    "COUPL_MPHYSICS": {True},
+    "MELT_GLAC": {False},
+    "LIQ_ICE_NUMBER_CONC": {0},
+    "ADV_TRIGGER": {0},
+    "CONVECTION_TRACER": {0},
+    "APPLY_SUB_MP": {0},
+    "LIGHTNING_DIAG": {0},
+    "USE_REBCB": {1},
+    "EVAP_FIX": {1},
+    "OUTPUT_SOUND": {0},
+    "USE_WETBULB": {0},
+    "USE_RANDOM_NUM": {0.0},
+    "ZERO_DIFF_LAND": {0},
+    "VERT_DISCR": {1},
+    "CLEV_GRID": {1},
+    "SATUR_CALC": {1},
+    "MOIST_TRIGGER": {1},
+    "FRAC_MODIS": {1},
+    "USE_LINEAR_SUBCL_MF": {0},
+    "USE_MEMORY": {-1},
+    "OVERSHOOT": {0.0},
+    "ICE_FRACTION_POLYNOMIAL": set(),
+    "ZERO_DIFF_ENTR": {0},
+    "ZERO_DIFF_VVEL": {0},
+    "AUTOCONV": {2},
+    "USE_MOMENTUM_TRANSP": {1},
+    "CUM_USE_EXCESS_DEEP": {3},
+    "CUM_USE_EXCESS_SHALLOW": {3},
+    "CUM_USE_EXCESS_MID": {3},
+}
 
-    The plume core is incomplete for all configurations, including the
-    default settings.
+CUMULUS_IMPLEMENTED_UNTESTED_VALUES = {
+    "CLEV_GRID": {0, 2},
+    "SATUR_CALC": {0},
+    "MOIST_TRIGGER": {0},
+    "AUTOCONV": {1, 3, 4, 5, 6, 7},
+    "FRAC_MODIS": {0},
+    "ICE_FRACTION_POLYNOMIAL": {1, 2, 3},
+    "USE_LINEAR_SUBCL_MF": {1},
+    "USE_MEMORY": {0, *range(1, 11), 20},
+    "ZERO_DIFF_ENTR": {1},
+    "ZERO_DIFF_VVEL": {1},
+    "USE_MOMENTUM_TRANSP": {0},
+    "CUM_USE_EXCESS_DEEP": {0, 1, 2},
+    "CUM_USE_EXCESS_SHALLOW": {0, 1, 2},
+    "CUM_USE_EXCESS_MID": {0, 1, 2},
+}
+
+CUMULUS_UNIMPLEMENTED_VALUES = {
+    "USE_CUP_2M_MOISTURE": {True},
+    "FIX_NEGATIVES": {True},
+    "USE_INV_LAYERS": {True},
+    "USE_SMOOTH_TEND": {1},
+    "USE_GUSTINESS": {1.0},
+    "DCAPE_THRESHOLD": {1.0},
+    "FIRST_GUESS_W": {True},
+    "COUPL_MPHYSICS": {False},
+    "MELT_GLAC": {True},
+    "LIQ_ICE_NUMBER_CONC": {1},
+    "ADV_TRIGGER": {1},
+    "CONVECTION_TRACER": {1},
+    "APPLY_SUB_MP": {1},
+    "LIGHTNING_DIAG": {1},
+    "USE_REBCB": {0},
+    "EVAP_FIX": {0},
+    "OUTPUT_SOUND": {1},
+    "USE_WETBULB": {1},
+    "USE_RANDOM_NUM": {1.0},
+    "ZERO_DIFF_LAND": {1},
+    "VERT_DISCR": {0, 2},
+}
+
+
+def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> None:
+    """Report scheme settings against the tested and implemented-value sets.
 
     Args:
         config: Cumulus parameterization controls.
         gf_config: GF interface and shared-physics settings.
 
     Raises:
-        NotImplementedError: One or more unsupported options were requested.
+        NotImplementedError: A requested value is not implemented.
     """
-    expected_values = (
-        ("USE_CUP_2M_MOISTURE", gf_config.USE_CUP_2M_MOISTURE, False),
-        ("FIX_NEGATIVES", config.general.FIX_NEGATIVES, False),
-        ("USE_INV_LAYERS", config.general.USE_INV_LAYERS, False),
-        ("USE_CLOUD_DISSIPATION", config.triggers.USE_CLOUD_DISSIPATION, 0.0),
-        ("FIRST_GUESS_W", config.internal.FIRST_GUESS_W, False),
-        ("COUPL_MPHYSICS", config.internal.COUPL_MPHYSICS, True),
-        ("MELT_GLAC", config.internal.MELT_GLAC, False),
-        ("LIQ_ICE_NUMBER_CONC", config.internal.LIQ_ICE_NUMBER_CONC, 0),
-        ("ADV_TRIGGER", config.triggers.ADV_TRIGGER, 0),
-        ("CONVECTION_TRACER", config.triggers.CONVECTION_TRACER, 0),
-        ("APPLY_SUB_MP", config.triggers.APPLY_SUB_MP, 0),
-        ("OUTPUT_SOUND", config.general.OUTPUT_SOUND, 0),
-        ("USE_WETBULB", config.triggers.USE_WETBULB, 0),
-        ("USE_RANDOM_NUM", config.triggers.USE_RANDOM_NUM, 0.0),
-        ("ZERO_DIFF_LAND", config.triggers.ZERO_DIFF_LAND, 0),
-    )
-    failures = [f"{name}={actual!r}: expected {expected!r}" for name, actual, expected in expected_values if actual != expected]
-    if config.general.CLEV_GRID not in (0, 1, 2):
-        failures.append(f"CLEV_GRID={config.general.CLEV_GRID}: expected 0, 1, or 2")
-    if config.triggers.AUTOCONV not in (1, 2, 3, 4, 5, 6, 7):
-        failures.append(f"AUTOCONV={config.triggers.AUTOCONV}: expected 1 through 7")
-    if config.triggers.FRAC_MODIS == 1 and gf_config.ICE_FRACTION_POLYNOMIAL not in (1, 2, 3):
-        failures.append(f"ICE_FRACTION_POLYNOMIAL={gf_config.ICE_FRACTION_POLYNOMIAL}: expected 1, 2, or 3 when FRAC_MODIS=1")
+    values = vars(config.general) | vars(config.physics) | vars(config.triggers) | vars(config.internal)
+    values["USE_CUP_2M_MOISTURE"] = gf_config.USE_CUP_2M_MOISTURE
+    for plume, value in zip(("DEEP", "SHALLOW", "MID"), config.physics.CUM_USE_EXCESS):
+        values[f"CUM_USE_EXCESS_{plume}"] = value
+    if config.triggers.FRAC_MODIS == 1:
+        values["ICE_FRACTION_POLYNOMIAL"] = gf_config.ICE_FRACTION_POLYNOMIAL
 
-    if failures:
-        raise NotImplementedError("Unsupported cumulus parameterization configuration:\n  - " + "\n  - ".join(failures))
+    unimplemented = []
+    untested = []
+    for name in CUMULUS_TESTED_VALUES:
+        if name not in values:
+            continue
+        value = values[name]
+        if value in CUMULUS_UNIMPLEMENTED_VALUES.get(name, ()):
+            unimplemented.append(f"{name}={value}")
+        elif value in CUMULUS_IMPLEMENTED_UNTESTED_VALUES.get(name, ()):
+            untested.append(f"{name}={value}")
+        elif name == "OVERSHOOT" and value > 0.0:
+            untested.append(f"OVERSHOOT={value}")
+        elif name == "OVERSHOOT" and value < 0.0:
+            unimplemented.append(f"OVERSHOOT={value}")
+        elif value not in CUMULUS_TESTED_VALUES.get(name, ()):
+            unimplemented.append(f"{name}={value} (unsupported value)")
+
+    if untested:
+        ndsl_log.warning(
+            "Implemented GF2020 configuration values not requested by "
+            "v11.11.0/GF2020-Config.nc:\n  - " + "\n  - ".join(untested)
+        )
+    if unimplemented:
+        raise NotImplementedError("Unsupported cumulus parameterization configuration:\n  - " + "\n  - ".join(unimplemented))
