@@ -1,4 +1,5 @@
 from ndsl import Local, NDSLRuntime, QuantityFactory, StencilFactory, ndsl_log
+from ndsl.dsl.typing import Int
 
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
@@ -76,7 +77,7 @@ class CumulusParameterizationCore(NDSLRuntime):
         )
 
         # 5. Downdraft plume model.
-        self._downdraft_plume_model = DowndraftPlumeModel(stencil_factory)
+        self._downdraft_plume_model = DowndraftPlumeModel(stencil_factory, quantity_factory, scheme_config)
 
         # 6. Closure & cloud work function (CAPE/CIN).
         self._closure_and_cloud_work_function = ClosureAndCloudWorkFunction(stencil_factory)
@@ -141,6 +142,11 @@ class CumulusParameterizationCore(NDSLRuntime):
         deep_velocity: Local,
         shallow_velocity: Local,
         mid_velocity: Local,
+        downdraft_origin_level: Local,
+        downdraft_mass_flux: Local,
+        downdraft_entrainment: Local,
+        downdraft_detrainment: Local,
+        downdraft_precipitation: Local,
     ) -> None:
         """Run the implemented portion of the plume loop.
 
@@ -197,22 +203,27 @@ class CumulusParameterizationCore(NDSLRuntime):
             deep_velocity: Input/output deep-plume vertical velocity [m s-1]. Shape: [I, J, K].
             shallow_velocity: Input/output shallow-plume vertical velocity [m s-1]. Shape: [I, J, K].
             mid_velocity: Input/output mid-plume vertical velocity [m s-1]. Shape: [I, J, K].
+            downdraft_origin_level: Output zero-based origin by plume. Shape: [I, J, PLUME].
+            downdraft_mass_flux: Input/output forced mass flux by plume. Shape: [I, J, K, PLUME].
+            downdraft_entrainment: Output forced mass entrainment by plume. Shape: [I, J, K, PLUME].
+            downdraft_detrainment: Output forced mass detrainment by plume. Shape: [I, J, K, PLUME].
+            downdraft_precipitation: Output normalized evaporation by plume. Shape: [I, J, K, PLUME].
         """
         # GF2020 driver: iterate over deep, mid, and shallow plumes.
         for ii_plume in range(constants.NUMBER_OF_PLUMES):
             # Set processing order and skip inactive plumes.
             if ii_plume == 0:
-                plume = constants.SHALLOW
+                plume = Int(constants.SHALLOW)
             elif self._config.SH_MD_DP:
                 if ii_plume == 1:
-                    plume = constants.MID
+                    plume = Int(constants.MID)
                 else:
-                    plume = constants.DEEP
+                    plume = Int(constants.DEEP)
             else:
                 if ii_plume == 1:
-                    plume = constants.DEEP
+                    plume = Int(constants.DEEP)
                 else:
-                    plume = constants.MID
+                    plume = Int(constants.MID)
             if (
                 (plume == constants.DEEP and self._config.DEEP == self._scheme_config.internal.ON)
                 or (plume == constants.SHALLOW and self._config.SHALLOW == self._scheme_config.internal.ON)
@@ -486,4 +497,56 @@ class CumulusParameterizationCore(NDSLRuntime):
                     convective_cloud_water=self._locals.transport.cupclw,
                 )
 
-                # Sections 5–8 and post-call plume work remain unimplemented.
+                # 5. Downdraft plume model.
+                self._downdraft_plume_model(
+                    plume=plume,
+                    error=error_code,
+                    updraft_origin=updraft_origin_level,
+                    cloud_base=cloud_base_level,
+                    cloud_top=cloud_top_level,
+                    detrainment_level=self._locals.plume.kdet,
+                    max_height=self._locals.plume.zcutdown,
+                    min_depth=self._locals.plume.depth_min,
+                    topography=plume_surface_topography,
+                    height=self._locals.environment.zo_cup,
+                    saturation_energy=self._locals.environment.heso_cup,
+                    height_limit=self._locals.plume.kzdown,
+                    downdraft_origin=downdraft_origin_level,
+                    surface_pressure=plume_surface_pressure,
+                    ocean_fraction=ocean_fraction,
+                    pressure=self._locals.environment.po_cup,
+                    momentum_factor=self._locals.closure.lambau_dn,
+                    rate=self._locals.transport.mentrd_rate,
+                    detrainment_rate=self._locals.transport.cdd,
+                    stored_flux=downdraft_mass_flux,
+                    current_flux=self._locals.plume.zd,
+                    modified_flux=self._locals.plume.xzd,
+                    forced_entrainment=downdraft_entrainment,
+                    forced_detrainment=downdraft_detrainment,
+                    entrainment=self._locals.plume.dd_massentr,
+                    detrainment=self._locals.plume.dd_massdetr,
+                    momentum_entrainment=self._locals.plume.dd_massentru,
+                    momentum_detrainment=self._locals.plume.dd_massdetru,
+                    environment_energy=self._locals.environment.heo,
+                    cloud_u=self._locals.environment.u_cup,
+                    cloud_v=self._locals.environment.v_cup,
+                    environment_u=plume_environment_u,
+                    environment_v=plume_environment_v,
+                    energy=self._locals.plume.hcdo,
+                    u=self._locals.plume.ucd,
+                    v=self._locals.plume.vcd,
+                    energy_excess=self._locals.plume.dbydo,
+                    energy_integral=self._locals.closure.bud,
+                    saturation_vapor=self._locals.environment.qeso_cup,
+                    cloud_vapor=self._locals.environment.qo_cup,
+                    environment_vapor=self._locals.forcing.vapor,
+                    gamma=self._locals.environment.gammao_cup,
+                    vapor=self._locals.plume.qcdo,
+                    saturation=self._locals.plume.qrcdo,
+                    precipitation=downdraft_precipitation,
+                    available_precipitation=integrated_precipitation,
+                    total_evaporation=self._locals.closure.pwevo,
+                    moisture_buoyancy=self._locals.closure.bu,
+                )
+
+                # Sections 6–8 and post-call plume work remain unimplemented.

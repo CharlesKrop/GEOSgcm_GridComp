@@ -276,6 +276,11 @@ class CumulusParameterizationInterface(NDSLRuntime):
                 deep_velocity=self._locals.w_subgrid_deep,
                 shallow_velocity=self._locals.w_subgrid_shallow,
                 mid_velocity=self._locals.w_subgrid_mid,
+                downdraft_origin_level=self._locals.downdraft_origin_level,
+                downdraft_mass_flux=self._locals.downdraft_mass_flux,
+                downdraft_entrainment=self._locals.downdraft_entrainment,
+                downdraft_detrainment=self._locals.downdraft_detrainment,
+                downdraft_precipitation=self._locals.downdraft_precipitation,
             )
 
             # handle output of the cumulus parameterization core

@@ -9,7 +9,7 @@ from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
-from pyMoist.convection.gf.cumulus_parameterization.core.shared import get_cloud_bc, source_moist_static_energy
+from pyMoist.convection.gf.cumulus_parameterization.core.shared import get_cloud_bc, mass_flux_peak, source_moist_static_energy
 from pyMoist.convection.gf.cumulus_parameterization.core.updraft_moisture import (
     finalize_updraft_moisture,
     first_guess_velocity,
@@ -600,31 +600,6 @@ def _shallow_subcloud_profile(
             base = cloud_base[0, 0][plume]
             slope = base_flux / (cloud_pressure.at(K=base) - cloud_pressure.at(K=0))
             mass_flux = base_flux - slope * (cloud_pressure.at(K=base) - cloud_pressure)
-
-
-def _mass_flux_peak(
-    mass_flux: FloatField,
-    peak: IntFieldIJ,
-    maximum: FloatFieldIJ,
-) -> None:
-    """Find the first maximum of the complete mass-flux column.
-
-    Args:
-        mass_flux: Input mass-flux profile.
-        peak: Output zero-based first maximum index.
-        maximum: Output maximum value.
-    """
-    from __externals__ import k_end
-
-    with computation(FORWARD), interval(0, 1):
-        peak = 0
-        maximum = mass_flux.at(K=0)
-        level = 1
-        while level <= k_end:
-            if mass_flux.at(K=level) > maximum:
-                maximum = mass_flux.at(K=level)
-                peak = level
-            level = level + 1
 
 
 def _smooth_mass_flux_bottom(
@@ -1360,7 +1335,7 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         )
 
         self._mass_flux_peak = stencil_factory.from_dims_halo(
-            func=_mass_flux_peak,
+            func=mass_flux_peak,
             compute_dims=[I_DIM, J_DIM, K_DIM],
         )
 

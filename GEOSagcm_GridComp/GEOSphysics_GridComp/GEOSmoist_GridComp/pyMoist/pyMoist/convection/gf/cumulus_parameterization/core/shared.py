@@ -1,10 +1,35 @@
 """Operations shared by the GF2020 plume core sections."""
 
 from ndsl.dsl.gt4py import BACKWARD, FORWARD, PARALLEL, computation, exp, function, interval, log
-from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int
+from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import IntFieldIJPlume
+
+
+def mass_flux_peak(
+    mass_flux: FloatField,
+    peak: IntFieldIJ,
+    maximum: FloatFieldIJ,
+) -> None:
+    """Find the first maximum of the complete mass-flux column.
+
+    Args:
+        mass_flux: Input mass-flux profile.
+        peak: Output zero-based first maximum index.
+        maximum: Output maximum value.
+    """
+    from __externals__ import k_end
+
+    with computation(FORWARD), interval(0, 1):
+        peak = 0
+        maximum = mass_flux.at(K=0)
+        level = 1
+        while level <= k_end:
+            if mass_flux.at(K=level) > maximum:
+                maximum = mass_flux.at(K=level)
+                peak = level
+            level = level + 1
 
 
 @function
