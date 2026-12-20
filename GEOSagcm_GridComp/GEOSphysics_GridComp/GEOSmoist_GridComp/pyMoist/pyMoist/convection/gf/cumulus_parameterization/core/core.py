@@ -80,7 +80,7 @@ class CumulusParameterizationCore(NDSLRuntime):
         self._downdraft_plume_model = DowndraftPlumeModel(stencil_factory, quantity_factory, scheme_config)
 
         # 6. Closure & cloud work function (CAPE/CIN).
-        self._closure_and_cloud_work_function = ClosureAndCloudWorkFunction(stencil_factory)
+        self._closure_and_cloud_work_function = ClosureAndCloudWorkFunction(stencil_factory, config, scheme_config)
 
         # 7. Environmental feedbacks & mass conservation.
         self._environmental_feedbacks_and_mass_conservation = EnvironmentalFeedbacksAndMassConservation(stencil_factory)
@@ -147,6 +147,9 @@ class CumulusParameterizationCore(NDSLRuntime):
         downdraft_entrainment: Local,
         downdraft_detrainment: Local,
         downdraft_precipitation: Local,
+        timescale_boundary_layer: Local,
+        timescale_deep: Local,
+        timescale_mid: Local,
     ) -> None:
         """Run the implemented portion of the plume loop.
 
@@ -208,6 +211,9 @@ class CumulusParameterizationCore(NDSLRuntime):
             downdraft_entrainment: Output forced mass entrainment by plume. Shape: [I, J, K, PLUME].
             downdraft_detrainment: Output forced mass detrainment by plume. Shape: [I, J, K, PLUME].
             downdraft_precipitation: Output normalized evaporation by plume. Shape: [I, J, K, PLUME].
+            timescale_boundary_layer: Output boundary-layer timescale [s]. Shape: [I, J].
+            timescale_deep: Input/output deep-plume timescale [s]. Shape: [I, J].
+            timescale_mid: Input/output mid-plume timescale [s]. Shape: [I, J].
         """
         # GF2020 driver: iterate over deep, mid, and shallow plumes.
         for ii_plume in range(constants.NUMBER_OF_PLUMES):
@@ -467,6 +473,7 @@ class CumulusParameterizationCore(NDSLRuntime):
                     updraft_u=self._locals.plume.uc,
                     updraft_v=self._locals.plume.vc,
                     buoyancy=self._locals.plume.dbyo,
+                    current_buoyancy=self._locals.plume.dby,
                     stored_mass_flux=updraft_mass_flux,
                     stored_entrainment=updraft_entrainment,
                     stored_detrainment=updraft_detrainment,
@@ -549,4 +556,53 @@ class CumulusParameterizationCore(NDSLRuntime):
                     moisture_buoyancy=self._locals.closure.bu,
                 )
 
-                # Sections 6–8 and post-call plume work remain unimplemented.
+                # 6. Closure & cloud work function (CAPE/CIN).
+                self._closure_and_cloud_work_function(
+                    plume=plume,
+                    updraft_origin=updraft_origin_level,
+                    cloud_base=cloud_base_level,
+                    cloud_top=cloud_top_level,
+                    pbl_level=pbl_level,
+                    height=self._locals.environment.z_cup,
+                    forced_height=self._locals.environment.zo_cup,
+                    mass_flux=self._locals.plume.zu,
+                    forced_mass_flux=self._locals.plume.zuo,
+                    buoyancy=self._locals.plume.dby,
+                    forced_buoyancy=self._locals.plume.dbyo,
+                    gamma=self._locals.environment.gamma_cup,
+                    forced_gamma=self._locals.environment.gammao_cup,
+                    temperature=self._locals.environment.t_cup,
+                    forced_cloud_temperature=self._locals.environment.tn_cup,
+                    velocity_scale=velocity_scale,
+                    error=error_code,
+                    work=self._locals.closure.aa0,
+                    forced_work=self._locals.closure.aa1,
+                    inhibition=self._locals.closure.cin0,
+                    forced_inhibition=self._locals.closure.cin1,
+                    downdraft_energy=self._locals.plume.hcdo,
+                    downdraft_vapor=self._locals.plume.qcdo,
+                    downdraft_temperature=self._locals.transport.tempcdo,
+                    ocean_fraction=ocean_fraction,
+                    topography=plume_surface_topography,
+                    u=plume_environment_u,
+                    v=plume_environment_v,
+                    grid_length=grid_length,
+                    mean_velocity=self._locals.closure.vvel1d,
+                    scale_dependence=scale_dependence,
+                    tau_bl=self._locals.closure.tau_bl,
+                    tau_ecmwf=self._locals.closure.tau_ecmwf,
+                    output_tau_bl=timescale_boundary_layer,
+                    output_tau_deep=timescale_deep,
+                    output_tau_mid=timescale_mid,
+                    model_temperature=plume_environment_t,
+                    model_vapor=plume_environment_vapor,
+                    forced_model_temperature=self._locals.forcing.temperature,
+                    forced_model_vapor=self._locals.forcing.vapor,
+                    boundary_temperature=self._locals.forcing.boundary_layer_temperature,
+                    boundary_vapor=self._locals.forcing.boundary_layer_vapor,
+                    work_bl=self._locals.closure.aa1_bl,
+                    work_fa=self._locals.closure.aa1_fa,
+                    work_zero_bl=self._locals.closure.aa0_bl,
+                )
+
+                # Sections 7–8 and post-call plume work remain unimplemented.

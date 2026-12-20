@@ -281,6 +281,9 @@ class CumulusParameterizationInterface(NDSLRuntime):
                 downdraft_entrainment=self._locals.downdraft_entrainment,
                 downdraft_detrainment=self._locals.downdraft_detrainment,
                 downdraft_precipitation=self._locals.downdraft_precipitation,
+                timescale_boundary_layer=self._locals.timescale_boundary_layer,
+                timescale_deep=self._locals.timescale_deep,
+                timescale_mid=self._locals.timescale_mid,
             )
 
             # handle output of the cumulus parameterization core

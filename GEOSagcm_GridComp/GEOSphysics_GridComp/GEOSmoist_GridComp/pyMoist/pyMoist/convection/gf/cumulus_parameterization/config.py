@@ -133,7 +133,7 @@ class CumulusParameterizationConfig:
     internal: InternalHardcodedConstants = field(default_factory=InternalHardcodedConstants)
 
 
-# Recorded in v11.11.0/GF2020-Config.nc.
+# Recorded in v11.11.0/GF2020-Config.nc and GF-Config.nc.
 CUMULUS_TESTED_VALUES = {
     "USE_CUP_2M_MOISTURE": {False},
     "FIX_NEGATIVES": {False},
@@ -172,6 +172,7 @@ CUMULUS_TESTED_VALUES = {
     "CUM_USE_EXCESS_DEEP": {3},
     "CUM_USE_EXCESS_SHALLOW": {3},
     "CUM_USE_EXCESS_MID": {3},
+    "DICYCLE": {1},
 }
 
 CUMULUS_IMPLEMENTED_UNTESTED_VALUES = {
@@ -189,6 +190,7 @@ CUMULUS_IMPLEMENTED_UNTESTED_VALUES = {
     "CUM_USE_EXCESS_DEEP": {0, 1, 2},
     "CUM_USE_EXCESS_SHALLOW": {0, 1, 2},
     "CUM_USE_EXCESS_MID": {0, 1, 2},
+    "DICYCLE": {0, 3, 6},
 }
 
 CUMULUS_UNIMPLEMENTED_VALUES = {
@@ -213,6 +215,7 @@ CUMULUS_UNIMPLEMENTED_VALUES = {
     "USE_RANDOM_NUM": {1.0},
     "ZERO_DIFF_LAND": {1},
     "VERT_DISCR": {0, 2},
+    "DICYCLE": {2, 4, 5},
 }
 
 
@@ -228,6 +231,7 @@ def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> 
     """
     values = vars(config.general) | vars(config.physics) | vars(config.triggers) | vars(config.internal)
     values["USE_CUP_2M_MOISTURE"] = gf_config.USE_CUP_2M_MOISTURE
+    values["DICYCLE"] = gf_config.DICYCLE
     for plume, value in zip(("DEEP", "SHALLOW", "MID"), config.physics.CUM_USE_EXCESS):
         values[f"CUM_USE_EXCESS_{plume}"] = value
     if config.triggers.FRAC_MODIS == 1:
@@ -253,7 +257,7 @@ def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> 
     if untested:
         ndsl_log.warning(
             "Implemented GF2020 configuration values not requested by "
-            "v11.11.0/GF2020-Config.nc:\n  - " + "\n  - ".join(untested)
+            "v11.11.0 GF configuration data:\n  - " + "\n  - ".join(untested)
         )
     if unimplemented:
         raise NotImplementedError("Unsupported cumulus parameterization configuration:\n  - " + "\n  - ".join(unimplemented))

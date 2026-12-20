@@ -38,7 +38,6 @@ class UpdraftLocals(LocalState):
     moisture_source: Local = dataclasses.field(metadata={"name": "updraft_moisture_source", "dims": [I_DIM, J_DIM], "units": "kg kg-1", "dtype": Float})
     subcloud_offset: Local = dataclasses.field(metadata={"name": "updraft_subcloud_offset", "dims": [I_DIM, J_DIM], "units": "kg kg-1", "dtype": Float})
     energy_offset: Local = dataclasses.field(metadata={"name": "updraft_energy_offset", "dims": [I_DIM, J_DIM], "units": "J kg-1", "dtype": Float})
-    current_buoyancy: Local = dataclasses.field(metadata={"name": "updraft_current_buoyancy", "dims": [I_DIM, J_DIM, K_DIM], "units": "J kg-1", "dtype": Float})
     velocity: Local = dataclasses.field(metadata={"name": "updraft_first_guess_velocity", "dims": [I_DIM, J_DIM, K_DIM], "units": "m s-1", "dtype": Float})
 
 
@@ -1543,6 +1542,7 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         updraft_u: Local,
         updraft_v: Local,
         buoyancy: Local,
+        current_buoyancy: Local,
         stored_mass_flux: Local,
         stored_entrainment: Local,
         stored_detrainment: Local,
@@ -1643,6 +1643,7 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
             updraft_u: Output initial updraft zonal wind [m s-1].
             updraft_v: Output initial updraft meridional wind [m s-1].
             buoyancy: Output forced updraft buoyancy [J kg-1].
+            current_buoyancy: Output current updraft buoyancy [J kg-1].
             stored_mass_flux: Input/output forced mass flux by plume.
             stored_entrainment: Input/output forced entrainment by plume.
             stored_detrainment: Input/output forced detrainment by plume.
@@ -2242,7 +2243,7 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
             forced_cloud_energy=energy,
             forced_environment_energy=energy_cloud,
             forced_saturated_energy=saturated_energy_cloud,
-            buoyancy=self._locals.current_buoyancy,
+            buoyancy=current_buoyancy,
         )
         self._updraft_buoyancy(
             plume=plume,
