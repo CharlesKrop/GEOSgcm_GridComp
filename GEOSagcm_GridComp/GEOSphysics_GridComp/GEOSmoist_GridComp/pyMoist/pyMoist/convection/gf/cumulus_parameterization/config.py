@@ -135,6 +135,7 @@ class CumulusParameterizationConfig:
 
 # Recorded in v11.11.0/GF2020-Config.nc and GF-Config.nc.
 CUMULUS_TESTED_VALUES = {
+    "SHALLOW": {0},
     "USE_CUP_2M_MOISTURE": {False},
     "FIX_NEGATIVES": {False},
     "USE_INV_LAYERS": {False},
@@ -195,6 +196,7 @@ CUMULUS_IMPLEMENTED_UNTESTED_VALUES = {
 }
 
 CUMULUS_UNIMPLEMENTED_VALUES = {
+    "SHALLOW": {1},
     "USE_CUP_2M_MOISTURE": {True},
     "FIX_NEGATIVES": {True},
     "USE_INV_LAYERS": {True},
@@ -232,6 +234,7 @@ def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> 
         NotImplementedError: A requested value is not implemented.
     """
     values = vars(config.general) | vars(config.physics) | vars(config.triggers) | vars(config.internal)
+    values["SHALLOW"] = gf_config.SHALLOW
     values["USE_CUP_2M_MOISTURE"] = gf_config.USE_CUP_2M_MOISTURE
     values["DICYCLE"] = gf_config.DICYCLE
     values["USE_FCT"] = gf_config.USE_FCT
