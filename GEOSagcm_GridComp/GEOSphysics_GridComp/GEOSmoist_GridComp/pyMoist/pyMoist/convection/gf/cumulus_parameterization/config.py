@@ -157,6 +157,7 @@ CUMULUS_TESTED_VALUES = {
     "USE_RANDOM_NUM": {0.0},
     "ZERO_DIFF_LAND": {0},
     "VERT_DISCR": {1},
+    "USE_FCT": {0},
     "CLEV_GRID": {1},
     "SATUR_CALC": {1},
     "MOIST_TRIGGER": {1},
@@ -215,6 +216,7 @@ CUMULUS_UNIMPLEMENTED_VALUES = {
     "USE_RANDOM_NUM": {1.0},
     "ZERO_DIFF_LAND": {1},
     "VERT_DISCR": {0, 2},
+    "USE_FCT": {1},
     "DICYCLE": {2, 4, 5},
 }
 
@@ -232,6 +234,7 @@ def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> 
     values = vars(config.general) | vars(config.physics) | vars(config.triggers) | vars(config.internal)
     values["USE_CUP_2M_MOISTURE"] = gf_config.USE_CUP_2M_MOISTURE
     values["DICYCLE"] = gf_config.DICYCLE
+    values["USE_FCT"] = gf_config.USE_FCT
     for plume, value in zip(("DEEP", "SHALLOW", "MID"), config.physics.CUM_USE_EXCESS):
         values[f"CUM_USE_EXCESS_{plume}"] = value
     if config.triggers.FRAC_MODIS == 1:

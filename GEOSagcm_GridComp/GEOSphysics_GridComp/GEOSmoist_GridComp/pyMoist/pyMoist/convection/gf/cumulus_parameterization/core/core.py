@@ -83,7 +83,9 @@ class CumulusParameterizationCore(NDSLRuntime):
         self._closure_and_cloud_work_function = ClosureAndCloudWorkFunction(stencil_factory, config, scheme_config)
 
         # 7. Environmental feedbacks & mass conservation.
-        self._environmental_feedbacks_and_mass_conservation = EnvironmentalFeedbacksAndMassConservation(stencil_factory)
+        self._environmental_feedbacks_and_mass_conservation = EnvironmentalFeedbacksAndMassConservation(
+            stencil_factory, quantity_factory, config, scheme_config
+        )
 
         # 8. Grid-scale feedbacks & chemistry transport.
         self._grid_scale_feedbacks_and_chemistry_transport = GridScaleFeedbacksAndChemistryTransport(stencil_factory)
@@ -605,4 +607,67 @@ class CumulusParameterizationCore(NDSLRuntime):
                     work_zero_bl=self._locals.closure.aa0_bl,
                 )
 
-                # Sections 7–8 and post-call plume work remain unimplemented.
+                # 7. Environmental feedbacks & mass conservation (partial).
+                self._environmental_feedbacks_and_mass_conservation(
+                    plume=plume,
+                    error=error_code,
+                    cloud_base=cloud_base_level,
+                    cloud_top=cloud_top_level,
+                    u=plume_environment_u,
+                    v=plume_environment_v,
+                    height=self._locals.environment.zo,
+                    pressure=plume_environment_pressure,
+                    updraft_precipitation=integrated_precipitation,
+                    downdraft_evaporation=self._locals.closure.pwevo,
+                    minimum_efficiency=self._locals.closure.edtmin,
+                    maximum_efficiency=self._locals.closure.edtmax,
+                    downdraft_scale=self._locals.closure.sigd,
+                    efficiency=self._locals.closure.edt,
+                    ensemble_efficiency=self._locals.closure.edtc,
+                    scaled_efficiency=downdraft_efficiency,
+                    updraft_flux=self._locals.plume.zuo,
+                    downdraft_flux=downdraft_mass_flux,
+                    environment_flux=self._locals.transport.zenv,
+                    cloud_pressure=self._locals.environment.po_cup,
+                    cloud_height=self._locals.environment.zo_cup,
+                    updraft_u=self._locals.plume.uc,
+                    updraft_v=self._locals.plume.vc,
+                    downdraft_u=self._locals.plume.ucd,
+                    downdraft_v=self._locals.plume.vcd,
+                    cloud_u=self._locals.environment.u_cup,
+                    cloud_v=self._locals.environment.v_cup,
+                    updraft_energy=self._locals.plume.hco,
+                    downdraft_energy=self._locals.plume.hcdo,
+                    environment_energy=self._locals.environment.heo_cup,
+                    updraft_vapor=self._locals.plume.qco,
+                    downdraft_vapor=self._locals.plume.qcdo,
+                    environment_vapor=self._locals.environment.qo_cup,
+                    updraft_condensate=updraft_condensate,
+                    updraft_rain=updraft_precipitation,
+                    downdraft_rain=downdraft_precipitation,
+                    updraft_detrainment=self._locals.plume.up_massdetro,
+                    downdraft_detrainment=downdraft_detrainment,
+                    downdraft_buoyancy=self._locals.plume.dbydo,
+                    c1d=self._locals.transport.c1d,
+                    melting=self._locals.transport.melting,
+                    tendency_u=self._locals.transport.dellu,
+                    tendency_v=self._locals.transport.dellv,
+                    tendency_energy=self._locals.transport.dellah,
+                    tendency_vapor=self._locals.transport.dellaq,
+                    tendency_condensate=self._locals.transport.dellaqc,
+                    tendency_buoyancy=self._locals.transport.dellabuoy,
+                    subsidence_energy=self._locals.transport.subten_h,
+                    subsidence_vapor=self._locals.transport.subten_q,
+                    mass_flux_factor=self._locals.closure.mbdt,
+                    model_energy=self._locals.environment.heo,
+                    model_vapor=self._locals.forcing.vapor,
+                    model_temperature=self._locals.forcing.temperature,
+                    liquid_fraction=self._locals.transport.p_liq_ice,
+                    tendency_temperature=self._locals.transport.dellat,
+                    subsidence_temperature=self._locals.transport.subten_t,
+                    modified_energy=self._locals.modified_environment.xhe,
+                    modified_vapor=self._locals.modified_environment.xq,
+                    modified_temperature=self._locals.modified_environment.xt,
+                )
+
+                # The remaining section 7 closure, section 8, and post-call work are unimplemented.
