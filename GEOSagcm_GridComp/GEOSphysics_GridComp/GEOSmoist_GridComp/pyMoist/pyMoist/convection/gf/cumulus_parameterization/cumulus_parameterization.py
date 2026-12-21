@@ -24,14 +24,13 @@ from pyMoist.convection_tracers import (
     FloatFieldIJ_ConvectionTracers,
 )
 
-
 if TYPE_CHECKING:
     from pyMoist.state import PhysicsState
 else:
     PhysicsState = State
 
 
-class CumulusParameterizationInterface(NDSLRuntime):
+class CumulusParameterization(NDSLRuntime):
     """Coordinate pre-plume preparation, the plume loop, and feedback."""
 
     def __init__(
@@ -84,13 +83,9 @@ class CumulusParameterizationInterface(NDSLRuntime):
             elif four_size != 4:
                 raise ValueError("Henry-law metadata dimension must have size four")
             if not DataDimensionsField.exists("FloatFieldIJ_ConvectionTracers"):
-                DataDimensionsField.register(
-                    FloatFieldIJ_ConvectionTracers, quantity_factory, data_dimensions_names=[CONVECTION_TRACER_DIM], axes=IJ, dtype=Float
-                )
+                DataDimensionsField.register(FloatFieldIJ_ConvectionTracers, quantity_factory, data_dimensions_names=[CONVECTION_TRACER_DIM], axes=IJ, dtype=Float)
             if not DataDimensionsField.exists("ConvectionTracerMetaDataTable_Float"):
-                DataDimensionsField.register(
-                    ConvectionTracerMetaDataTable_Float, quantity_factory, data_dimensions_names=[CONVECTION_TRACER_DIM], axes=[], dtype=Float
-                )
+                DataDimensionsField.register(ConvectionTracerMetaDataTable_Float, quantity_factory, data_dimensions_names=[CONVECTION_TRACER_DIM], axes=[], dtype=Float)
             if not DataDimensionsField.exists("ConvectionTracerMetaDataTable_x4"):
                 DataDimensionsField.register(
                     ConvectionTracerMetaDataTable_x4, quantity_factory, data_dimensions_names=[CONVECTION_TRACER_DIM, SIZE_FOUR_DIM], axes=[], dtype=Float
