@@ -136,6 +136,13 @@ class CumulusParameterizationConfig:
 # Recorded in v11.11.0/GF2020-Config.nc and GF-Config.nc.
 CUMULUS_TESTED_VALUES = {
     "SHALLOW": {0},
+    "USE_TRACER_TRANSP": {1},
+    "USE_TRACER_SCAVEN": {1},
+    "USE_TRACER_EVAP": {1},
+    "USE_FLUX_FORM": {1},
+    "ALP1": {1.0},
+    "CLOSURE_DEEP": {0},
+    "CLOSURE_CONGESTUS": {3},
     "USE_CUP_2M_MOISTURE": {False},
     "FIX_NEGATIVES": {False},
     "USE_INV_LAYERS": {False},
@@ -178,6 +185,12 @@ CUMULUS_TESTED_VALUES = {
 }
 
 CUMULUS_IMPLEMENTED_UNTESTED_VALUES = {
+    "USE_TRACER_TRANSP": {0},
+    "USE_TRACER_SCAVEN": {0},
+    "USE_TRACER_EVAP": {0},
+    "ALP1": {0.5},
+    "CLOSURE_DEEP": set(range(1, 17)),
+    "CLOSURE_CONGESTUS": {0, 1, 2, 4, 5},
     "CLEV_GRID": {0, 2},
     "SATUR_CALC": {0},
     "MOIST_TRIGGER": {0},
@@ -197,6 +210,9 @@ CUMULUS_IMPLEMENTED_UNTESTED_VALUES = {
 
 CUMULUS_UNIMPLEMENTED_VALUES = {
     "SHALLOW": {1},
+    "USE_TRACER_SCAVEN": {2, 3},
+    "USE_FLUX_FORM": {2, 3},
+    "ALP1": {0.0},
     "USE_CUP_2M_MOISTURE": {True},
     "FIX_NEGATIVES": {True},
     "USE_INV_LAYERS": {True},
@@ -235,6 +251,14 @@ def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> 
     """
     values = vars(config.general) | vars(config.physics) | vars(config.triggers) | vars(config.internal)
     values["SHALLOW"] = gf_config.SHALLOW
+    values["USE_TRACER_TRANSP"] = gf_config.USE_TRACER_TRANSP
+    if gf_config.USE_TRACER_TRANSP == 1:
+        values["USE_TRACER_SCAVEN"] = gf_config.USE_TRACER_SCAVEN
+        values["USE_TRACER_EVAP"] = gf_config.USE_TRACER_EVAP
+        values["USE_FLUX_FORM"] = gf_config.USE_FLUX_FORM
+        values["ALP1"] = gf_config.ALP1
+    values["CLOSURE_DEEP"] = gf_config.CLOSURE_DEEP
+    values["CLOSURE_CONGESTUS"] = gf_config.CLOSURE_CONGESTUS
     values["USE_CUP_2M_MOISTURE"] = gf_config.USE_CUP_2M_MOISTURE
     values["DICYCLE"] = gf_config.DICYCLE
     values["USE_FCT"] = gf_config.USE_FCT

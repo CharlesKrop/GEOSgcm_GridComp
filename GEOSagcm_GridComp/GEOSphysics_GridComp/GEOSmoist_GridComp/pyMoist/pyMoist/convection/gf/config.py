@@ -15,6 +15,8 @@ class GFConfig:
 
     DTIME: Float
     """Convection alarm interval [s]."""
+    NUMBER_OF_TRACERS: Int
+    """CNV tracer count, populated by the bridge before lazy GF initialization."""
     USE_PYMOIST_GF2020: Bool
     """Select the Python GF2020 implementation."""
     USE_GF2020: Int

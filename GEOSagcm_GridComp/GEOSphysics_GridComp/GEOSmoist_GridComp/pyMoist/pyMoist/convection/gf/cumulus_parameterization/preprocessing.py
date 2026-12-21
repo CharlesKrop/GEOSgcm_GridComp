@@ -1,5 +1,4 @@
 import dataclasses
-from typing import cast
 
 import numpy as np
 from ndsl import Local, LocalState, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
@@ -633,7 +632,6 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         quantity_factory: QuantityFactory,
         config: GFConfig,
         scheme_config: CumulusParameterizationConfig,
-        number_of_tracers: int | None,
     ) -> None:
         """Allocate scratch and construct pre-plume stencils.
 
@@ -642,7 +640,6 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             quantity_factory: Factory used to allocate scratch.
             config: GF interface settings.
             scheme_config: GF2020 scheme controls.
-            number_of_tracers: Number of chemistry species, or None if unavailable.
         """
         super().__init__(stencil_factory)
         self._locals = PrePlumeLocals.make_locals(quantity_factory)
@@ -730,27 +727,19 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             compute_dims=[I_DIM, J_DIM, K_DIM],
         )
 
-        self._zero_chemistry = (
-            stencil_factory.from_dims_halo(
-                func=_zero_chemistry,
-                compute_dims=[I_DIM, J_DIM, K_DIM],
-                externals={"NUMBER_OF_TRACERS": number_of_tracers},
-            )
-            if number_of_tracers
-            else None
+        self._zero_chemistry = stencil_factory.from_dims_halo(
+            func=_zero_chemistry,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={"NUMBER_OF_TRACERS": int(config.NUMBER_OF_TRACERS)},
         )
 
-        self._map_chemistry = (
-            stencil_factory.from_dims_halo(
-                func=_map_chemistry,
-                compute_dims=[I_DIM, J_DIM, K_DIM],
-                externals={
-                    "NUMBER_OF_TRACERS": number_of_tracers,
-                    "MIN_TRACER": scheme_config.internal.MIN_TRACER,
-                },
-            )
-            if number_of_tracers
-            else None
+        self._map_chemistry = stencil_factory.from_dims_halo(
+            func=_map_chemistry,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={
+                "NUMBER_OF_TRACERS": int(config.NUMBER_OF_TRACERS),
+                "MIN_TRACER": scheme_config.internal.MIN_TRACER,
+            },
         )
 
         self._load_environment = stencil_factory.from_dims_halo(
@@ -865,8 +854,8 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         grid_data_surface_type: Quantity,
         gf_stochastic_multiplier: Local,
         local: CumulusParameterizationLocals,
-        tracer_locals: CumulusParameterizationTracerLocals | None,
-        chemistry_tracers: Quantity | None,
+        tracer_locals: CumulusParameterizationTracerLocals,
+        chemistry_tracers: Quantity,
     ) -> None:
         """Prepare fields and set the single-column stop flag.
 
@@ -971,7 +960,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             grid_data_surface_type: Input grid data surface type [1]; axes: i, j.
             gf_stochastic_multiplier: Input gf stochastic multiplier [1]; axes: i, j.
             local: Shared input and output workspace.
-            tracer_locals: Shared tracer workspace, if allocated.
+            tracer_locals: Shared tracer workspace.
             chemistry_tracers: Host tracer mixing ratios, required for nonzero tracer
                 transport; axes: i, j, k, species.
         """
@@ -1360,17 +1349,15 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
 
             # Initialize tracer feedback and, when transport is enabled, load
             # host tracers in GF vertical order with the minimum tracer bound.
-            if tracer_locals is not None and self._zero_chemistry is not None:
-                self._zero_chemistry(field=tracer_locals.source)
-                if self._config.USE_TRACER_TRANSP == 1:
-                    for field in (
-                        tracer_locals.tendency_shallow,
-                        tracer_locals.tendency_mid,
-                        tracer_locals.tendency_deep,
-                    ):
-                        self._zero_chemistry(field=field)
-                    if self._map_chemistry is not None:
-                        self._map_chemistry(
-                            tracers=cast(Quantity, chemistry_tracers),
-                            chemistry=tracer_locals.chemistry,
-                        )
+            self._zero_chemistry(field=tracer_locals.source)
+            if self._config.USE_TRACER_TRANSP == 1:
+                for field in (
+                    tracer_locals.tendency_shallow,
+                    tracer_locals.tendency_mid,
+                    tracer_locals.tendency_deep,
+                ):
+                    self._zero_chemistry(field=field)
+                self._map_chemistry(
+                    tracers=chemistry_tracers,
+                    chemistry=tracer_locals.chemistry,
+                )

@@ -1,4 +1,3 @@
-from typing import cast
 
 from ndsl import Local, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
@@ -395,7 +394,6 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         quantity_factory: QuantityFactory,
         config: GFConfig,
         scheme_config: CumulusParameterizationConfig,
-        number_of_tracers: int | None,
     ) -> None:
         """Construct post-plume aggregation and feedback stencils.
 
@@ -404,12 +402,10 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             quantity_factory: Factory for consistency with the other phases.
             config: GF configuration.
             scheme_config: GF2020 scheme controls.
-            number_of_tracers: Number of chemistry species, or None when absent.
         """
         super().__init__(stencil_factory)
         self._config = config
         self._scheme_config = scheme_config
-        self._number_of_tracers = number_of_tracers
         saturation_tables = get_saturation_vapor_pressure_table(stencil_factory)
         self._esw = saturation_tables.esw
         self._estlqu = saturation_tables.lqu
@@ -470,18 +466,17 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             func=copy_2d,
             compute_dims=[I_DIM, J_DIM, K_DIM],
         )
-        # A zero tracer count corresponds to an empty Fortran species loop.
-        if config.USE_TRACER_TRANSP == 1 and number_of_tracers:
+        if config.USE_TRACER_TRANSP == 1:
             self._aggregate_chemistry = stencil_factory.from_dims_halo(
                 func=_aggregate_chemistry,
                 compute_dims=[I_DIM, J_DIM, K_DIM],
-                externals={"NUMBER_OF_TRACERS": number_of_tracers},
+                externals={"NUMBER_OF_TRACERS": int(config.NUMBER_OF_TRACERS)},
             )
             self._feedback_chemistry = stencil_factory.from_dims_halo(
                 func=_feedback_chemistry,
                 compute_dims=[I_DIM, J_DIM, K_DIM],
                 externals={
-                    "NUMBER_OF_TRACERS": number_of_tracers,
+                    "NUMBER_OF_TRACERS": int(config.NUMBER_OF_TRACERS),
                     "DTIME": config.DTIME,
                     "MIN_TRACER": scheme_config.internal.MIN_TRACER,
                 },
@@ -490,8 +485,8 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
     def __call__(
         self,
         locals: CumulusParameterizationLocals,
-        tracer_locals: CumulusParameterizationTracerLocals | None,
-        chemistry_tracers: Quantity | None,
+        tracer_locals: CumulusParameterizationTracerLocals,
+        chemistry_tracers: Quantity,
         surface_rate: Quantity,
         evaporation_sublimation: Local,
         precipitation_flux: Local,
@@ -549,7 +544,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
 
         Args:
             locals: Input/output interface workspace in driver orientation.
-            tracer_locals: Optional chemistry workspace in driver orientation.
+            tracer_locals: Chemistry workspace in driver orientation.
             chemistry_tracers: Input/output host-order chemistry species.
             surface_rate: Output host surface precipitation rate.
             evaporation_sublimation: Output host-order evaporation and sublimation.
@@ -665,16 +660,14 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
 
         # Aggregate tracer tendencies in deep, mid, shallow order.
         if self._config.USE_TRACER_TRANSP == 1:
-            if self._number_of_tracers:
-                tracers = cast(CumulusParameterizationTracerLocals, tracer_locals)
-                self._aggregate_chemistry(
-                    deep=tracers.tendency_deep,
-                    mid=tracers.tendency_mid,
-                    shallow=tracers.tendency_shallow,
-                    vapor_fix=locals.feedback.vapor_fix,
-                    do_this_column=locals.do_this_column,
-                    source=tracers.source,
-                )
+            self._aggregate_chemistry(
+                deep=tracer_locals.tendency_deep,
+                mid=tracer_locals.tendency_mid,
+                shallow=tracer_locals.tendency_shallow,
+                vapor_fix=locals.feedback.vapor_fix,
+                do_this_column=locals.do_this_column,
+                source=tracer_locals.source,
+            )
 
         # Feedback tendencies to GEOS host model
         if self._scheme_config.internal.FEED_3DMODEL:
@@ -691,13 +684,11 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
 
             # Tracer chemistry feedbacks, bounded by the minimum concentration.
             if self._config.USE_TRACER_TRANSP == 1:
-                if self._number_of_tracers:
-                    tracers = cast(CumulusParameterizationTracerLocals, tracer_locals)
-                    self._feedback_chemistry(
-                        source=tracers.source,
-                        do_this_column=locals.do_this_column,
-                        tracers=cast(Quantity, chemistry_tracers),
-                    )
+                self._feedback_chemistry(
+                    source=tracer_locals.source,
+                    do_this_column=locals.do_this_column,
+                    tracers=chemistry_tracers,
+                )
 
             # Reset sub-grid diagnostics
             # Reset entrainment diagnostics and optionally vertical velocity.

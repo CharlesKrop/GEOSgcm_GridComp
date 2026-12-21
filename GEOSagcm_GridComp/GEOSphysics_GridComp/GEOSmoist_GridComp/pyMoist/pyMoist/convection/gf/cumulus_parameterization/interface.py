@@ -1,7 +1,8 @@
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from ndsl import NDSLRuntime, QuantityFactory, State, StencilFactory
-from ndsl.dsl.gt4py import IJK
+from ndsl.dsl.gt4py import IJ, IJK
 from ndsl.dsl.typing import Float
 from ndsl.quantity.data_dimensions_field import DataDimensionsField
 
@@ -13,7 +14,15 @@ from pyMoist.convection.gf.cumulus_parameterization.locals import PLUME_DIM, Cum
 from pyMoist.convection.gf.cumulus_parameterization.postprocessing import CumulusParameterizationPostprocessing
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import CumulusParameterizationPreprocessing
 from pyMoist.convection.gf.locals import GFLocals
-from pyMoist.convection_tracers import CONVECTION_TRACER_DIM, ConvectionTracers, FloatField_ConvectionTracers
+from pyMoist.convection_tracers import (
+    CONVECTION_TRACER_DIM,
+    SIZE_FOUR_DIM,
+    ConvectionTracerMetaDataTable_Float,
+    ConvectionTracerMetaDataTable_x4,
+    ConvectionTracers,
+    FloatField_ConvectionTracers,
+    FloatFieldIJ_ConvectionTracers,
+)
 
 
 if TYPE_CHECKING:
@@ -30,7 +39,7 @@ class CumulusParameterizationInterface(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        number_of_tracers: int | None = None,
+        use_gcc_washout: Iterable[bool],
         cumulus_parameterization_config: CumulusParameterizationConfig | None = None,
     ) -> None:
         """Initialize the GF2020 phases and their shared workspaces.
@@ -39,8 +48,9 @@ class CumulusParameterizationInterface(NDSLRuntime):
             stencil_factory: Factory used to compile stencils.
             quantity_factory: Factory used to allocate shared workspace.
             config: GF interface configuration.
-            number_of_tracers: Chemistry species count, or None if not yet supplied.
             cumulus_parameterization_config: Scheme controls, or None to use Fortran module defaults without MAPL overrides.
+            use_gcc_washout: Per-species flags from the populated tracer state;
+                required for tracer transport and unchanged for this instance.
         """
         super().__init__(stencil_factory)
 
@@ -48,41 +58,48 @@ class CumulusParameterizationInterface(NDSLRuntime):
             cumulus_parameterization_config = CumulusParameterizationConfig()
         check_config(cumulus_parameterization_config, config)
 
-        if number_of_tracers is None:
-            number_of_tracers = quantity_factory.sizer.data_dimensions.get(CONVECTION_TRACER_DIM)
-        if config.USE_TRACER_TRANSP == 1 and number_of_tracers is None:
-            raise ValueError("GF2020 tracer transport requires the number of chemistry tracers")
-        if number_of_tracers is not None and (isinstance(number_of_tracers, bool) or not isinstance(number_of_tracers, int) or number_of_tracers < 0):
-            raise ValueError("number_of_tracers must be a nonnegative integer")
-
+        number_of_tracers = int(config.NUMBER_OF_TRACERS)
         existing_count = quantity_factory.sizer.data_dimensions.get(CONVECTION_TRACER_DIM)
-        if number_of_tracers is not None and existing_count is not None and existing_count != number_of_tracers:
+        if existing_count is not None and existing_count != number_of_tracers:
             raise ValueError("Convection tracer count does not match number registered in the quantity factory")
 
-        if number_of_tracers:
-            if DataDimensionsField.exists("FloatField_ConvectionTracers") and DataDimensionsField.get("FloatField_ConvectionTracers").size(0) != number_of_tracers:
-                raise ValueError("Convection tracer field type has a different registered size")
+        if DataDimensionsField.exists("FloatField_ConvectionTracers") and DataDimensionsField.get("FloatField_ConvectionTracers").size(0) != number_of_tracers:
+            raise ValueError("Convection tracer field type has a different registered size")
 
-            if existing_count is None:
-                quantity_factory.add_data_dimensions({CONVECTION_TRACER_DIM: number_of_tracers})
+        if existing_count is None:
+            quantity_factory.add_data_dimensions({CONVECTION_TRACER_DIM: number_of_tracers})
 
-            if not DataDimensionsField.exists("FloatField_ConvectionTracers"):
+        if not DataDimensionsField.exists("FloatField_ConvectionTracers"):
+            DataDimensionsField.register(
+                FloatField_ConvectionTracers,
+                quantity_factory,
+                data_dimensions_names=[CONVECTION_TRACER_DIM],
+                axes=IJK,
+                dtype=Float,
+            )
+        if config.USE_TRACER_TRANSP == 1:
+            four_size = quantity_factory.sizer.data_dimensions.get(SIZE_FOUR_DIM)
+            if four_size is None:
+                quantity_factory.add_data_dimensions({SIZE_FOUR_DIM: 4})
+            elif four_size != 4:
+                raise ValueError("Henry-law metadata dimension must have size four")
+            if not DataDimensionsField.exists("FloatFieldIJ_ConvectionTracers"):
                 DataDimensionsField.register(
-                    FloatField_ConvectionTracers,
-                    quantity_factory,
-                    data_dimensions_names=[CONVECTION_TRACER_DIM],
-                    axes=IJK,
-                    dtype=Float,
+                    FloatFieldIJ_ConvectionTracers, quantity_factory, data_dimensions_names=[CONVECTION_TRACER_DIM], axes=IJ, dtype=Float
+                )
+            if not DataDimensionsField.exists("ConvectionTracerMetaDataTable_Float"):
+                DataDimensionsField.register(
+                    ConvectionTracerMetaDataTable_Float, quantity_factory, data_dimensions_names=[CONVECTION_TRACER_DIM], axes=[], dtype=Float
+                )
+            if not DataDimensionsField.exists("ConvectionTracerMetaDataTable_x4"):
+                DataDimensionsField.register(
+                    ConvectionTracerMetaDataTable_x4, quantity_factory, data_dimensions_names=[CONVECTION_TRACER_DIM, SIZE_FOUR_DIM], axes=[], dtype=Float
                 )
 
         # Allocate workspace.
-        self._tracer_locals = (
-            CumulusParameterizationTracerLocals.make_locals(
-                quantity_factory,
-                data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers},
-            )
-            if number_of_tracers
-            else None
+        self._tracer_locals = CumulusParameterizationTracerLocals.make_locals(
+            quantity_factory,
+            data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers},
         )
         self._locals = CumulusParameterizationLocals.make_locals(quantity_factory, data_dimensions={PLUME_DIM: constants.NUMBER_OF_PLUMES})
 
@@ -91,28 +108,26 @@ class CumulusParameterizationInterface(NDSLRuntime):
             quantity_factory,
             config,
             cumulus_parameterization_config,
-            number_of_tracers,
         )
         self._core = CumulusParameterizationCore(
             stencil_factory,
             quantity_factory,
             config,
             cumulus_parameterization_config,
-            number_of_tracers,
+            use_gcc_washout,
         )
         self._postprocessing = CumulusParameterizationPostprocessing(
             stencil_factory,
             quantity_factory,
             config,
             cumulus_parameterization_config,
-            number_of_tracers,
         )
 
     def __call__(
         self,
         state: PhysicsState,
         gf_locals: GFLocals,
-        convection_tracers: ConvectionTracers | None = None,
+        convection_tracers: ConvectionTracers,
     ) -> None:
         """Run the GF2020 phases using host fields and interface-owned workspace.
 
@@ -218,7 +233,7 @@ class CumulusParameterizationInterface(NDSLRuntime):
             gf_stochastic_multiplier=gf_locals.stochastic_multiplier,
             local=self._locals,
             tracer_locals=self._tracer_locals,
-            chemistry_tracers=convection_tracers.tracers if convection_tracers is not None else None,
+            chemistry_tracers=convection_tracers.tracers,
         )
 
         # prevent further calculations if GF has been called too early in SCM mode
@@ -284,6 +299,23 @@ class CumulusParameterizationInterface(NDSLRuntime):
                 timescale_boundary_layer=self._locals.timescale_boundary_layer,
                 timescale_deep=self._locals.timescale_deep,
                 timescale_mid=self._locals.timescale_mid,
+                work_function_1=self._locals.work_function_1,
+                cloud_base_mass_flux=self._locals.cloud_base_mass_flux,
+                updraft_temperature=self._locals.updraft_t,
+                plume_t_tendency=self._locals.plume_t_tendency,
+                plume_vapor_tendency=self._locals.plume_vapor_tendency,
+                plume_condensate_tendency=self._locals.plume_condensate_tendency,
+                plume_u_tendency=self._locals.plume_u_tendency,
+                plume_v_tendency=self._locals.plume_v_tendency,
+                plume_buoyancy_tendency=self._locals.plume_buoyancy_tendency,
+                evaporation_sublimation=self._locals.evaporation_sublimation,
+                precipitation_flux=self._locals.precipitation_flux,
+                precipitation_rate=self._locals.precipitation_rate,
+                chemistry=self._tracer_locals.chemistry,
+                tracer_scavenging_fraction=convection_tracers.fscav,
+                tracer_henry_constants=convection_tracers.vect_hcts,
+                tracer_tendency_deep=self._tracer_locals.tendency_deep,
+                tracer_tendency_mid=self._tracer_locals.tendency_mid,
             )
 
             # handle output of the cumulus parameterization core
@@ -292,7 +324,7 @@ class CumulusParameterizationInterface(NDSLRuntime):
             self._postprocessing(
                 local=self._locals,
                 tracer_locals=self._tracer_locals,
-                chemistry_tracers=convection_tracers.tracers if convection_tracers is not None else None,
+                chemistry_tracers=convection_tracers.tracers,
                 surface_rate=state.convection_state.deep_precipitation.surface_rate,
                 evaporation_sublimation=gf_locals.evaporation_sublimation,
                 precipitation_flux=gf_locals.precipitation_flux,

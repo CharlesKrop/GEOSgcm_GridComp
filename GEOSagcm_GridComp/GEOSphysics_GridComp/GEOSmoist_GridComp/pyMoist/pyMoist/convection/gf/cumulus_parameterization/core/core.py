@@ -1,3 +1,5 @@
+from collections.abc import Iterable
+
 from ndsl import Local, NDSLRuntime, QuantityFactory, StencilFactory, ndsl_log
 from ndsl.dsl.typing import Int
 
@@ -9,18 +11,19 @@ from pyMoist.convection.gf.cumulus_parameterization.core.convective_triggering_a
 from pyMoist.convection.gf.cumulus_parameterization.core.downdraft_plume_model import DowndraftPlumeModel
 from pyMoist.convection.gf.cumulus_parameterization.core.environmental_feedbacks_and_mass_conservation import EnvironmentalFeedbacksAndMassConservation
 from pyMoist.convection.gf.cumulus_parameterization.core.environmental_thermodynamics_and_profiles import EnvironmentalThermodynamicsAndProfiles
-from pyMoist.convection.gf.cumulus_parameterization.core.grid_scale_feedbacks_and_chemistry_transport import GridScaleFeedbacksAndChemistryTransport
+from pyMoist.convection.gf.cumulus_parameterization.core.grid_scale_feedbacks_and_chemistry_transport import (
+    ChemistryTransport,
+    GridScaleFeedbacksAndChemistryTransport,
+)
 from pyMoist.convection.gf.cumulus_parameterization.core.locals import (
     ENSEMBLE_DIM,
     FORCING_ENSEMBLE_DIM,
     SHALLOW_ENSEMBLE_DIM,
     TENDENCY_DIM,
     CumulusParameterizationCoreLocals,
-    CumulusParameterizationCoreTracerLocals,
 )
 from pyMoist.convection.gf.cumulus_parameterization.core.scheme_parameters_and_initialization import SchemeParametersAndInitialization
 from pyMoist.convection.gf.cumulus_parameterization.core.updraft_plume_model_and_boundary_determination import UpdraftPlumeModelAndBoundaryDetermination
-from pyMoist.convection_tracers import CONVECTION_TRACER_DIM
 
 
 class CumulusParameterizationCore(NDSLRuntime):
@@ -32,7 +35,7 @@ class CumulusParameterizationCore(NDSLRuntime):
         quantity_factory: QuantityFactory,
         config: GFConfig,
         scheme_config: CumulusParameterizationConfig,
-        number_of_tracers: int | None,
+        use_gcc_washout: Iterable[bool],
     ) -> None:
         """Allocate scratch for the plume loop.
 
@@ -41,7 +44,7 @@ class CumulusParameterizationCore(NDSLRuntime):
             quantity_factory: Factory used to allocate scratch fields.
             config: GF interface and shared-physics settings.
             scheme_config: GF2020 scheme controls.
-            number_of_tracers: Number of chemistry species, or None if unavailable.
+            use_gcc_washout: Per-species GEOS-Chem washout flags, required for tracer transport.
         """
         super().__init__(stencil_factory)
         ndsl_log.warning("GF2020 plume core is not implemented; results are incomplete.")
@@ -56,12 +59,6 @@ class CumulusParameterizationCore(NDSLRuntime):
             },
         )
         self._scheme_config = scheme_config
-        self._tracer_locals = (
-            CumulusParameterizationCoreTracerLocals.make_locals(quantity_factory, data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers})
-            if number_of_tracers
-            else None
-        )
-
         # 1. Scheme parameters & initialization.
         self._scheme_parameters_and_initialization = SchemeParametersAndInitialization(stencil_factory, config, scheme_config)
 
@@ -88,7 +85,12 @@ class CumulusParameterizationCore(NDSLRuntime):
         )
 
         # 8. Grid-scale feedbacks & chemistry transport.
-        self._grid_scale_feedbacks_and_chemistry_transport = GridScaleFeedbacksAndChemistryTransport(stencil_factory)
+        self._grid_scale_feedbacks_and_chemistry_transport = GridScaleFeedbacksAndChemistryTransport(stencil_factory, quantity_factory, config, scheme_config)
+        self._chemistry_transport = (
+            ChemistryTransport(stencil_factory, quantity_factory, config, use_gcc_washout)
+            if config.USE_TRACER_TRANSP == 1
+            else None
+        )
 
     def __call__(
         self,
@@ -152,6 +154,23 @@ class CumulusParameterizationCore(NDSLRuntime):
         timescale_boundary_layer: Local,
         timescale_deep: Local,
         timescale_mid: Local,
+        work_function_1: Local,
+        cloud_base_mass_flux: Local,
+        updraft_temperature: Local,
+        plume_t_tendency: Local,
+        plume_vapor_tendency: Local,
+        plume_condensate_tendency: Local,
+        plume_u_tendency: Local,
+        plume_v_tendency: Local,
+        plume_buoyancy_tendency: Local,
+        evaporation_sublimation: Local,
+        precipitation_flux: Local,
+        precipitation_rate: Local,
+        chemistry: Local,
+        tracer_scavenging_fraction: Local,
+        tracer_henry_constants: Local,
+        tracer_tendency_deep: Local,
+        tracer_tendency_mid: Local,
     ) -> None:
         """Run the implemented portion of the plume loop.
 
@@ -216,6 +235,23 @@ class CumulusParameterizationCore(NDSLRuntime):
             timescale_boundary_layer: Output boundary-layer timescale [s]. Shape: [I, J].
             timescale_deep: Input/output deep-plume timescale [s]. Shape: [I, J].
             timescale_mid: Input/output mid-plume timescale [s]. Shape: [I, J].
+            work_function_1: Input/output deep forced cloud work [J kg-1]. Shape: [I, J].
+            cloud_base_mass_flux: Output cloud-base mass flux by plume. Shape: [I, J, PLUME].
+            updraft_temperature: Output updraft temperature by plume [K]. Shape: [I, J, K, PLUME].
+            plume_t_tendency: Output temperature tendency by plume. Shape: [I, J, K, PLUME].
+            plume_vapor_tendency: Output vapor tendency by plume. Shape: [I, J, K, PLUME].
+            plume_condensate_tendency: Output condensate tendency by plume. Shape: [I, J, K, PLUME].
+            plume_u_tendency: Output zonal momentum tendency by plume. Shape: [I, J, K, PLUME].
+            plume_v_tendency: Output meridional momentum tendency by plume. Shape: [I, J, K, PLUME].
+            plume_buoyancy_tendency: Output buoyancy tendency by plume. Shape: [I, J, K, PLUME].
+            evaporation_sublimation: Input/output accumulated evaporation. Shape: [I, J, K].
+            precipitation_flux: Input/output deep precipitation flux. Shape: [I, J, K].
+            precipitation_rate: Input/output total precipitation rate. Shape: [I, J].
+            chemistry: Input bottom-to-top environmental tracer mixing ratios.
+            tracer_scavenging_fraction: Input scavenging efficiency per tracer.
+            tracer_henry_constants: Input Henry-law coefficients per tracer.
+            tracer_tendency_deep: Input/output deep-plume tracer tendency.
+            tracer_tendency_mid: Input/output congestus tracer tendency.
         """
         # GF2020 driver: iterate over deep, mid, and shallow plumes.
         for ii_plume in range(constants.NUMBER_OF_PLUMES):
@@ -738,4 +774,94 @@ class CumulusParameterizationCore(NDSLRuntime):
                         effective_rain=self._locals.transport.pwo_eff,
                     )
 
-                # Section 8 and post-call work are unimplemented.
+                    # 8. Grid-scale feedbacks and plume-loop precipitation.
+                    self._grid_scale_feedbacks_and_chemistry_transport(
+                        plume=plume,
+                        error=error_code,
+                        cloud_base=cloud_base_level,
+                        cloud_top=cloud_top_level,
+                        cloud_pressure=self._locals.environment.po_cup,
+                        cloud_height=self._locals.environment.zo_cup,
+                        u=plume_environment_u,
+                        v=plume_environment_v,
+                        cloud_energy=self._locals.plume.hco,
+                        updraft_vapor=self._locals.plume.qco,
+                        environment_vapor=self._locals.environment.qo_cup,
+                        saturation_vapor=self._locals.environment.qes_cup,
+                        surface_pressure=plume_surface_pressure,
+                        convection_fraction=convection_fraction,
+                        scale=scale_dependence,
+                        diurnal_adjustment=self._locals.closure.xf_dicycle,
+                        ensemble=self._locals.closure.xf_ens,
+                        ensemble_precipitation=self._locals.closure.pr_ens,
+                        mid_closure=self._locals.closure.xff_mid,
+                        normalized_rain=self._locals.transport.pwo_eff,
+                        updraft_rain=updraft_precipitation,
+                        downdraft_rain=downdraft_precipitation,
+                        efficiency=downdraft_efficiency,
+                        tendency_t=self._locals.transport.dellat,
+                        tendency_vapor=self._locals.transport.dellaq,
+                        tendency_condensate=self._locals.transport.dellaqc,
+                        tendency_u=self._locals.transport.dellu,
+                        tendency_v=self._locals.transport.dellv,
+                        tendency_buoyancy=self._locals.transport.dellabuoy,
+                        mass_flux=cloud_base_mass_flux,
+                        precipitation=precipitation,
+                        output_t=plume_t_tendency,
+                        output_vapor=plume_vapor_tendency,
+                        output_condensate=plume_condensate_tendency,
+                        output_u=plume_u_tendency,
+                        output_v=plume_v_tendency,
+                        output_buoyancy=plume_buoyancy_tendency,
+                        precipitation_flux=self._locals.transport.prec_flx,
+                        evaporation_flux=self._locals.transport.evap_flx,
+                        evaporation_below_cloud=self._locals.transport.evap_bcb,
+                        accumulated_evaporation=evaporation_sublimation,
+                        deep_precipitation_flux=precipitation_flux,
+                        updraft_temperature=updraft_temperature,
+                        subsidence_energy=self._locals.transport.subten_h,
+                        subsidence_vapor=self._locals.transport.subten_q,
+                        subsidence_temperature=self._locals.transport.subten_t,
+                        initial_work=self._locals.closure.aa0,
+                        forced_work=self._locals.closure.aa1,
+                        output_initial_work=work_function_0,
+                        output_forced_work=work_function_1,
+                        precipitation_rate=precipitation_rate,
+                    )
+                    if self._chemistry_transport is not None:
+                        self._chemistry_transport(
+                            plume=plume,
+                            error=error_code,
+                            source_level=updraft_origin_level,
+                            downdraft_start=downdraft_origin_level,
+                            cloud_top=cloud_top_level,
+                            ocean_fraction=ocean_fraction,
+                            pressure=plume_environment_pressure,
+                            cloud_pressure=self._locals.environment.po_cup,
+                            cloud_height=self._locals.environment.zo_cup,
+                            cloud_temperature=self._locals.transport.tempco,
+                            cloud_condensate=updraft_condensate,
+                            deep_velocity=deep_velocity,
+                            mid_velocity=mid_velocity,
+                            base_mass_flux=cloud_base_mass_flux,
+                            efficiency=downdraft_efficiency,
+                            environment_flux=self._locals.transport.zenv,
+                            updraft_flux=self._locals.plume.zuo,
+                            updraft_entrainment=self._locals.plume.up_massentro,
+                            updraft_detrainment=self._locals.plume.up_massdetro,
+                            stored_updraft_flux=updraft_mass_flux,
+                            stored_updraft_entrainment=updraft_entrainment,
+                            stored_updraft_detrainment=updraft_detrainment,
+                            downdraft_flux=downdraft_mass_flux,
+                            downdraft_entrainment=downdraft_entrainment,
+                            downdraft_detrainment=downdraft_detrainment,
+                            updraft_rain=updraft_precipitation,
+                            downdraft_rain=downdraft_precipitation,
+                            integrated_rain=integrated_precipitation,
+                            integrated_evaporation=self._locals.closure.pwevo,
+                            chemistry=chemistry,
+                            scavenging_fraction=tracer_scavenging_fraction,
+                            henry_constants=tracer_henry_constants,
+                            tendency_deep=tracer_tendency_deep,
+                            tendency_mid=tracer_tendency_mid,
+                        )

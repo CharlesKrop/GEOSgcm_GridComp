@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from ndsl import NDSLRuntime, QuantityFactory, State, StencilFactory
@@ -26,7 +27,7 @@ class GF(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        number_of_tracers: int | None = None,
+        use_gcc_washout: Iterable[bool],
         cumulus_parameterization_config: CumulusParameterizationConfig | None = None,
     ) -> None:
         """Initialize GF components and their shared workspace.
@@ -35,8 +36,10 @@ class GF(NDSLRuntime):
             stencil_factory: Factory used to compile NDSL stencils.
             quantity_factory: Factory used to allocate workspace fields.
             config: GF interface configuration.
-            number_of_tracers: Chemistry species count, or None if not yet supplied.
             cumulus_parameterization_config: Scheme controls, or None to use Fortran module defaults without MAPL overrides.
+            use_gcc_washout: Per-species flags from the populated tracer state;
+                initialize GF after these are available and keep them unchanged
+                for this instance.
         """
         super().__init__(stencil_factory)
 
@@ -51,13 +54,13 @@ class GF(NDSLRuntime):
             stencil_factory,
             quantity_factory,
             config,
-            number_of_tracers,
+            use_gcc_washout,
             cumulus_parameterization_config,
         )
 
         self._postprocessing = GFPostprocessing(stencil_factory, quantity_factory, config)
 
-    def __call__(self, state: PhysicsState, alarm_is_ringing: bool, convection_tracers: ConvectionTracers | None = None) -> None:
+    def __call__(self, state: PhysicsState, alarm_is_ringing: bool, convection_tracers: ConvectionTracers) -> None:
         """Run GF using the supplied moist-physics state.
 
         Args:
