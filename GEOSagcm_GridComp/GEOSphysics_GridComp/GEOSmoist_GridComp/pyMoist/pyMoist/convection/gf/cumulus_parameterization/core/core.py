@@ -43,11 +43,11 @@ class CumulusParameterizationCore(NDSLRuntime):
             stencil_factory: Factory used to compile stencils.
             quantity_factory: Factory used to allocate scratch fields.
             config: GF interface and shared-physics settings.
-            scheme_config: GF2020 scheme controls.
+            scheme_config: Cumulus parameterization scheme controls.
             use_gcc_washout: Per-species GEOS-Chem washout flags, required for tracer transport.
         """
         super().__init__(stencil_factory)
-        ndsl_log.warning("GF2020 plume core is not implemented; results are incomplete.")
+        ndsl_log.warning("Cumulus parameterization plume core is not implemented; results are incomplete.")
         self._config = config
         self._locals = CumulusParameterizationCoreLocals.make_locals(
             quantity_factory,
@@ -253,12 +253,12 @@ class CumulusParameterizationCore(NDSLRuntime):
             tracer_tendency_deep: Input/output deep-plume tracer tendency.
             tracer_tendency_mid: Input/output congestus tracer tendency.
         """
-        # GF2020 driver: iterate over deep, mid, and shallow plumes.
+        # Cumulus parameterization driver: iterate over deep, mid, and shallow plumes.
         for ii_plume in range(constants.NUMBER_OF_PLUMES):
             # Set processing order and skip inactive plumes.
             if ii_plume == 0:
                 plume = Int(constants.SHALLOW)
-            elif self._config.SH_MD_DP:
+            elif self._scheme_config.general.SH_MD_DP:
                 if ii_plume == 1:
                     plume = Int(constants.MID)
                 else:
@@ -273,7 +273,7 @@ class CumulusParameterizationCore(NDSLRuntime):
                 or (plume == constants.SHALLOW and self._config.SHALLOW == self._scheme_config.internal.ON)
                 or (plume == constants.MID and self._config.CONGESTUS == self._scheme_config.internal.ON)
             ):
-                # GF2020 driver preparation; 1. Scheme parameters & initialization.
+                # Cumulus parameterization driver preparation; 1. Scheme parameters & initialization.
                 self._scheme_parameters_and_initialization(
                     plume=plume,
                     ocean_fraction=ocean_fraction,
