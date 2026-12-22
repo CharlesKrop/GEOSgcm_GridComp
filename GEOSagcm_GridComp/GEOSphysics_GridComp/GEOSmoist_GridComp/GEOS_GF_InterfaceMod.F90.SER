@@ -786,17 +786,11 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
     if (USE_PYMOIST_GF2020) then
       call MAPL_GetPointer(INTERNAL, DSL__GF2020_LONS, 'DSL__GF2020_LONS', RC=STATUS); VERIFY_(STATUS)
       call MAPL_GetPointer(INTERNAL, DSL__GF2020_LATS, 'DSL__GF2020_LATS', RC=STATUS); VERIFY_(STATUS)
-      !$ser savepoint GF-In_part_14
-      !$ser data DSL__GF2020_LONS=DSL__GF2020_LONS
-      !$ser data DSL__GF2020_LATS=DSL__GF2020_LATS
       DSL__GF2020_LONS = LONS
       DSL__GF2020_LATS = LATS
       call CNV_Tracers_To_SOA()
       call MAPL_pybridge_gcrun_with_internal( "pyMoist.fortran.param_interfaces.convection.GF2020_interface", MAPL, IMPORT, EXPORT, INTERNAL )
       call CNV_Tracers_To_AOS()
-      !$ser savepoint GF-Out_part_14
-      !$ser data DSL__GF2020_LONS=DSL__GF2020_LONS
-      !$ser data DSL__GF2020_LATS=DSL__GF2020_LATS
     else
 
     ! Imports
@@ -1114,13 +1108,9 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
          call compute_sgs_vvel(IM,JM,LM,ZLE0,TMP3D,BYNCY, &
                                SGS_VVEL_DP,SGS_VVEL_MD,SGS_VVEL_SH)
          !- call GF2020 interface routine: PLE and PL are passed in Pa
-         !$ser savepoint GF2020-In_part_1
-         !$ser data IM=IM
-         !$ser data JM=JM
-         !$ser data LM=LM
+         !$ser savepoint GFCumulusParameterization-In
          !$ser data LONS=LONS
          !$ser data LATS=LATS
-         !$ser data GF_DT=GF_DT
          !$ser data PLE=PLE
          !$ser data PL=PL
          !$ser data ZLE0=ZLE0
@@ -1133,6 +1123,7 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
          !$ser data Q=Q
          !$ser data U=U
          !$ser data V=V
+         !$ser data TMP3D=TMP3D
          !$ser data OMEGA=OMEGA
          !$ser data BYNCY=BYNCY
          !$ser data QLCN=QLCN
@@ -1155,130 +1146,7 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
          !$ser data DQVDTDYN=DQVDTDYN
          !$ser data AREA=AREA
          !$ser data FRLAND=FRLAND
-         !$ser data T2M=T2M
-         !$ser data Q2M=Q2M
-         !$ser data TA=TA
-         !$ser data QA=QA
-         !$ser data SH=SH
-         !$ser data EVAP=EVAP
-         !$ser data PHIS=PHIS
-         !$ser data KPBL=KPBL
-         !$ser data CNV_FRC=CNV_FRC
-         !$ser data SRF_TYPE=SRF_TYPE
-         !$ser data SEEDCNV=SEEDCNV
-         !$ser data TPWI=TPWI
-         !$ser data TPWI_star=TPWI_star
-         !$ser data CNV_TR=CNV_TR
-         !$ser data SGS_VVEL_DP=SGS_VVEL_DP
-         !$ser data SGS_VVEL_MD=SGS_VVEL_MD
-         !!$ser data SGS_VVEL_SH=SGS_VVEL_SH
-         !! Aerosol components are optional allocatables; mode is savepoint metadata.
-         !!$ser verbatim do ser_mode = 1, size(AeroPropsNew)
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
-         !!$ser savepoint GF2020-In_part_2 mode=ser_mode
-         !!$ser data AER_NMODS=AeroPropsNew(ser_mode)%nmods
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
-         !!$ser savepoint GF2020-In_part_3 mode=ser_mode
-         !!$ser data AER_NUM=AeroPropsNew(ser_mode)%num
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%dpg)) then
-         !!$ser savepoint GF2020-In_part_4 mode=ser_mode
-         !!$ser data AER_DPG=AeroPropsNew(ser_mode)%dpg
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%sig)) then
-         !!$ser savepoint GF2020-In_part_5 mode=ser_mode
-         !!$ser data AER_SIG=AeroPropsNew(ser_mode)%sig
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%den)) then
-         !!$ser savepoint GF2020-In_part_6 mode=ser_mode
-         !!$ser data AER_DEN=AeroPropsNew(ser_mode)%den
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%kap)) then
-         !!$ser savepoint GF2020-In_part_7 mode=ser_mode
-         !!$ser data AER_KAP=AeroPropsNew(ser_mode)%kap
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fdust)) then
-         !!$ser savepoint GF2020-In_part_8 mode=ser_mode
-         !!$ser data AER_FDUST=AeroPropsNew(ser_mode)%fdust
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fsoot)) then
-         !!$ser savepoint GF2020-In_part_9 mode=ser_mode
-         !!$ser data AER_FSOOT=AeroPropsNew(ser_mode)%fsoot
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%forg)) then
-         !!$ser savepoint GF2020-In_part_10 mode=ser_mode
-         !!$ser data AER_FORG=AeroPropsNew(ser_mode)%forg
-         !!$ser verbatim endif
-         !!$ser verbatim enddo
-         call GF2020_Interface( &
-              !--- Grid and Timing
-              IM, JM, LM, LONS, LATS, GF_DT, &
-              !--- 3D Host Environmental State
-              PLE, PL, ZLE0, ZL0, PK, MASS, KH, &
-              T, TH, Q, U, V, TMP3D, OMEGA, BYNCY, (QLCN+QLLS), (QICN+QILS), (CLCN+CLLS), NACTL, &
-              !--- 3D Forcings (Dynamics, Advection, Radiation, PBL)
-              QV_DYN_IN, PLE_DYN_IN, U_DYN_IN, V_DYN_IN, T_DYN_IN, &
-              RADSW, RADLW, DQDT_BL, DTDT_BL, DTDTDYN, DQVDTDYN, &
-              !--- 2D Surface and Environmental Inputs
-              FRLAND, TMP2D, T2M, Q2M, TA, QA, SH, EVAP, PHIS, &
-              KPBL, CNV_FRC, SRF_TYPE, SEEDCNV, TPWI, TPWI_star, &
-              !--- 3D Tracers and Sub-grid Velocity (InOut)
-              CNV_TR, SGS_VVEL_DP, SGS_VVEL_MD, SGS_VVEL_SH, &
-              !--- Output Tendencies
-              DQVDT_DC, DTDT_DC, DUDT_DC, DVDT_DC, &
-              !--- 2D Output Diagnostics
-              CNPCPRATE, LFR_GF, SIGMA_DEEP, SIGMA_MID, &
-              CNV_TOPP_DP, CNV_TOPP_MD, CNV_TOPP_SH, &
-              MFDP, MFSH, MFMD, ERRDP, ERRSH, ERRMD, &
-              AA0, AA1, AA2, AA3, AA1_BL, AA1_CIN, TAU_BL, TAU_DP, TAU_MD, &
-              !--- 3D Output Diagnostics and Profiles
-              CNV_MF0, CNV_PRC3, MFD_DC, CNV_DQCDT, ENTLAM, &
-              UMF_DC, CNV_UPDF, CNV_CVW, CNV_QC, WQT_DC, &
-              REVSU, PRFIL, ENTR_DP, ENTR_MD, ENTR_SH, &
-              MUPDP, MUPSH, MUPMD, MDNDP, &
-              AeroPropsNew, DNDCNV, DNICNV, DQLDT_DC, DQIDT_DC)
-         !$ser savepoint GF2020-Out_part_1
-         !$ser data IM=IM
-         !$ser data JM=JM
-         !$ser data LM=LM
-         !$ser data LONS=LONS
-         !$ser data LATS=LATS
-         !$ser data GF_DT=GF_DT
-         !$ser data PLE=PLE
-         !$ser data PL=PL
-         !$ser data ZLE0=ZLE0
-         !$ser data ZL0=ZL0
-         !$ser data PK=PK
-         !$ser data MASS=MASS
-         !$ser data KH=KH
-         !$ser data T=T
-         !$ser data TH=TH
-         !$ser data Q=Q
-         !$ser data U=U
-         !$ser data V=V
-         !$ser data OMEGA=OMEGA
-         !$ser data BYNCY=BYNCY
-         !$ser data QLCN=QLCN
-         !$ser data QLLS=QLLS
-         !$ser data QICN=QICN
-         !$ser data QILS=QILS
-         !$ser data CLCN=CLCN
-         !$ser data CLLS=CLLS
-         !$ser data NACTL=NACTL
-         !$ser data QV_DYN_IN=QV_DYN_IN
-         !$ser data PLE_DYN_IN=PLE_DYN_IN
-         !$ser data U_DYN_IN=U_DYN_IN
-         !$ser data V_DYN_IN=V_DYN_IN
-         !$ser data T_DYN_IN=T_DYN_IN
-         !$ser data RADSW=RADSW
-         !$ser data RADLW=RADLW
-         !$ser data DQDT_BL=DQDT_BL
-         !$ser data DTDT_BL=DTDT_BL
-         !$ser data DTDTDYN=DTDTDYN
-         !$ser data DQVDTDYN=DQVDTDYN
-         !$ser data AREA=AREA
-         !$ser data FRLAND=FRLAND
+         !$ser data TMP2D=TMP2D
          !$ser data T2M=T2M
          !$ser data Q2M=Q2M
          !$ser data TA=TA
@@ -1345,44 +1213,138 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
          !$ser data DNICNV=DNICNV
          !$ser data DQLDT_DC=DQLDT_DC
          !$ser data DQIDT_DC=DQIDT_DC
-         !!$ser verbatim do ser_mode = 1, size(AeroPropsNew)
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
-         !!$ser savepoint GF2020-Out_part_2 mode=ser_mode
-         !!$ser data AER_NMODS=AeroPropsNew(ser_mode)%nmods
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%num)) then
-         !!$ser savepoint GF2020-Out_part_3 mode=ser_mode
-         !!$ser data AER_NUM=AeroPropsNew(ser_mode)%num
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%dpg)) then
-         !!$ser savepoint GF2020-Out_part_4 mode=ser_mode
-         !!$ser data AER_DPG=AeroPropsNew(ser_mode)%dpg
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%sig)) then
-         !!$ser savepoint GF2020-Out_part_5 mode=ser_mode
-         !!$ser data AER_SIG=AeroPropsNew(ser_mode)%sig
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%den)) then
-         !!$ser savepoint GF2020-Out_part_6 mode=ser_mode
-         !!$ser data AER_DEN=AeroPropsNew(ser_mode)%den
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%kap)) then
-         !!$ser savepoint GF2020-Out_part_7 mode=ser_mode
-         !!$ser data AER_KAP=AeroPropsNew(ser_mode)%kap
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fdust)) then
-         !!$ser savepoint GF2020-Out_part_8 mode=ser_mode
-         !!$ser data AER_FDUST=AeroPropsNew(ser_mode)%fdust
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%fsoot)) then
-         !!$ser savepoint GF2020-Out_part_9 mode=ser_mode
-         !!$ser data AER_FSOOT=AeroPropsNew(ser_mode)%fsoot
-         !!$ser verbatim endif
-         !!$ser verbatim if (allocated(AeroPropsNew(ser_mode)%forg)) then
-         !!$ser savepoint GF2020-Out_part_10 mode=ser_mode
-         !!$ser data AER_FORG=AeroPropsNew(ser_mode)%forg
-         !!$ser verbatim endif
-         !!$ser verbatim enddo
+         call GF2020_Interface( &
+              !--- Grid and Timing
+              IM, JM, LM, LONS, LATS, GF_DT, &
+              !--- 3D Host Environmental State
+              PLE, PL, ZLE0, ZL0, PK, MASS, KH, &
+              T, TH, Q, U, V, TMP3D, OMEGA, BYNCY, (QLCN+QLLS), (QICN+QILS), (CLCN+CLLS), NACTL, &
+              !--- 3D Forcings (Dynamics, Advection, Radiation, PBL)
+              QV_DYN_IN, PLE_DYN_IN, U_DYN_IN, V_DYN_IN, T_DYN_IN, &
+              RADSW, RADLW, DQDT_BL, DTDT_BL, DTDTDYN, DQVDTDYN, &
+              !--- 2D Surface and Environmental Inputs
+              FRLAND, TMP2D, T2M, Q2M, TA, QA, SH, EVAP, PHIS, &
+              KPBL, CNV_FRC, SRF_TYPE, SEEDCNV, TPWI, TPWI_star, &
+              !--- 3D Tracers and Sub-grid Velocity (InOut)
+              CNV_TR, SGS_VVEL_DP, SGS_VVEL_MD, SGS_VVEL_SH, &
+              !--- Output Tendencies
+              DQVDT_DC, DTDT_DC, DUDT_DC, DVDT_DC, &
+              !--- 2D Output Diagnostics
+              CNPCPRATE, LFR_GF, SIGMA_DEEP, SIGMA_MID, &
+              CNV_TOPP_DP, CNV_TOPP_MD, CNV_TOPP_SH, &
+              MFDP, MFSH, MFMD, ERRDP, ERRSH, ERRMD, &
+              AA0, AA1, AA2, AA3, AA1_BL, AA1_CIN, TAU_BL, TAU_DP, TAU_MD, &
+              !--- 3D Output Diagnostics and Profiles
+              CNV_MF0, CNV_PRC3, MFD_DC, CNV_DQCDT, ENTLAM, &
+              UMF_DC, CNV_UPDF, CNV_CVW, CNV_QC, WQT_DC, &
+              REVSU, PRFIL, ENTR_DP, ENTR_MD, ENTR_SH, &
+              MUPDP, MUPSH, MUPMD, MDNDP, &
+              AeroPropsNew, DNDCNV, DNICNV, DQLDT_DC, DQIDT_DC)
+         !$ser savepoint GFCumulusParameterization-Out
+         !$ser data LONS=LONS
+         !$ser data LATS=LATS
+         !$ser data PLE=PLE
+         !$ser data PL=PL
+         !$ser data ZLE0=ZLE0
+         !$ser data ZL0=ZL0
+         !$ser data PK=PK
+         !$ser data MASS=MASS
+         !$ser data KH=KH
+         !$ser data T=T
+         !$ser data TH=TH
+         !$ser data Q=Q
+         !$ser data U=U
+         !$ser data V=V
+         !$ser data TMP3D=TMP3D
+         !$ser data OMEGA=OMEGA
+         !$ser data BYNCY=BYNCY
+         !$ser data QLCN=QLCN
+         !$ser data QLLS=QLLS
+         !$ser data QICN=QICN
+         !$ser data QILS=QILS
+         !$ser data CLCN=CLCN
+         !$ser data CLLS=CLLS
+         !$ser data NACTL=NACTL
+         !$ser data QV_DYN_IN=QV_DYN_IN
+         !$ser data PLE_DYN_IN=PLE_DYN_IN
+         !$ser data U_DYN_IN=U_DYN_IN
+         !$ser data V_DYN_IN=V_DYN_IN
+         !$ser data T_DYN_IN=T_DYN_IN
+         !$ser data RADSW=RADSW
+         !$ser data RADLW=RADLW
+         !$ser data DQDT_BL=DQDT_BL
+         !$ser data DTDT_BL=DTDT_BL
+         !$ser data DTDTDYN=DTDTDYN
+         !$ser data DQVDTDYN=DQVDTDYN
+         !$ser data AREA=AREA
+         !$ser data FRLAND=FRLAND
+         !$ser data TMP2D=TMP2D
+         !$ser data T2M=T2M
+         !$ser data Q2M=Q2M
+         !$ser data TA=TA
+         !$ser data QA=QA
+         !$ser data SH=SH
+         !$ser data EVAP=EVAP
+         !$ser data PHIS=PHIS
+         !$ser data KPBL=KPBL
+         !$ser data CNV_FRC=CNV_FRC
+         !$ser data SRF_TYPE=SRF_TYPE
+         !$ser data SEEDCNV=SEEDCNV
+         !$ser data TPWI=TPWI
+         !$ser data TPWI_star=TPWI_star
+         !$ser data CNV_TR=CNV_TR
+         !$ser data SGS_VVEL_DP=SGS_VVEL_DP
+         !$ser data SGS_VVEL_MD=SGS_VVEL_MD
+         !$ser data SGS_VVEL_SH=SGS_VVEL_SH
+         !$ser data DQVDT_DC=DQVDT_DC
+         !$ser data DTDT_DC=DTDT_DC
+         !$ser data DUDT_DC=DUDT_DC
+         !$ser data DVDT_DC=DVDT_DC
+         !$ser data CNPCPRATE=CNPCPRATE
+         !$ser data LFR_GF=LFR_GF
+         !$ser data SIGMA_DEEP=SIGMA_DEEP
+         !$ser data SIGMA_MID=SIGMA_MID
+         !$ser data CNV_TOPP_DP=CNV_TOPP_DP
+         !$ser data CNV_TOPP_MD=CNV_TOPP_MD
+         !$ser data CNV_TOPP_SH=CNV_TOPP_SH
+         !$ser data MFDP=MFDP
+         !$ser data MFSH=MFSH
+         !$ser data MFMD=MFMD
+         !$ser data ERRDP=ERRDP
+         !$ser data ERRSH=ERRSH
+         !$ser data ERRMD=ERRMD
+         !$ser data AA0=AA0
+         !$ser data AA1=AA1
+         !$ser data AA2=AA2
+         !$ser data AA3=AA3
+         !$ser data AA1_BL=AA1_BL
+         !$ser data AA1_CIN=AA1_CIN
+         !$ser data TAU_BL=TAU_BL
+         !$ser data TAU_DP=TAU_DP
+         !$ser data TAU_MD=TAU_MD
+         !$ser data CNV_MF0=CNV_MF0
+         !$ser data CNV_PRC3=CNV_PRC3
+         !$ser data MFD_DC=MFD_DC
+         !$ser data CNV_DQCDT=CNV_DQCDT
+         !$ser data ENTLAM=ENTLAM
+         !$ser data UMF_DC=UMF_DC
+         !$ser data CNV_UPDF=CNV_UPDF
+         !$ser data CNV_CVW=CNV_CVW
+         !$ser data CNV_QC=CNV_QC
+         !$ser data WQT_DC=WQT_DC
+         !$ser data REVSU=REVSU
+         !$ser data PRFIL=PRFIL
+         !$ser data ENTR_DP=ENTR_DP
+         !$ser data ENTR_MD=ENTR_MD
+         !$ser data ENTR_SH=ENTR_SH
+         !$ser data MUPDP=MUPDP
+         !$ser data MUPSH=MUPSH
+         !$ser data MUPMD=MUPMD
+         !$ser data MDNDP=MDNDP
+         !$ser data DNDCNV=DNDCNV
+         !$ser data DNICNV=DNICNV
+         !$ser data DQLDT_DC=DQLDT_DC
+         !$ser data DQIDT_DC=DQIDT_DC
     ELSE
          !- call GF/GEOS5 interface routine
          ! PLE and PL are passed in Pa
