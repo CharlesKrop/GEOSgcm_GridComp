@@ -277,7 +277,7 @@ CONTAINS
     ! 3. INITIALIZATION
     !===========================================================================
 
-    !$ser savepoint GF2020-Config
+    !$ser savepoint GFCumulusParameterization-Config
     !$ser data DOWNDRAFT=DOWNDRAFT
     !$ser data FIX_NEGATIVES=FIX_NEGATIVES
     !$ser data VERT_DISCR=VERT_DISCR
