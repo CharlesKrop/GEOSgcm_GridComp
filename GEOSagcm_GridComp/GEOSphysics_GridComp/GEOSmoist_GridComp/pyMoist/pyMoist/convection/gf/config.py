@@ -25,8 +25,6 @@ class GFConfig:
     """Enable two-moment moisture in the convective plume."""
     ICE_FRACTION_POLYNOMIAL: Int
     """Select the temperature-dependent liquid/ice partitioning curve."""
-    SH_MD_DP: Bool
-    """Process shallow, mid, then deep plumes when true; otherwise shallow, deep, mid."""
     SIGMA_DX: Float
     """Reference grid spacing for the shared scale-dependence function [m]."""
     SIGMA_EXP: Float

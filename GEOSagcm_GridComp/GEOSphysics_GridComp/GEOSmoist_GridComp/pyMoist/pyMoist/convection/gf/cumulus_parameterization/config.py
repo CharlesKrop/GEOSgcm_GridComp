@@ -11,6 +11,8 @@ from pyMoist.convection.gf.config import GFConfig
 class GeneralSchemeTogglesAndNumerics:
     """General GF2020 scheme toggles and numerical controls."""
 
+    SH_MD_DP: Bool = Bool(False)
+    """Process shallow, mid, then deep plumes when true; otherwise shallow, deep, mid."""
     DOWNDRAFT: Bool = Bool(True)
     FIX_NEGATIVES: Bool = Bool(False)
     VERT_DISCR: Int = Int(1)

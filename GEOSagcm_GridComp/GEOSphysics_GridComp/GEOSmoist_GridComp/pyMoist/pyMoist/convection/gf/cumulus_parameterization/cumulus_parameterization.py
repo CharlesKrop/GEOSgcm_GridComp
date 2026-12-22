@@ -317,7 +317,7 @@ class CumulusParameterization(NDSLRuntime):
             # feed output back to the overarching model state
             # compute diagnostics
             self._postprocessing(
-                local=self._locals,
+                locals=self._locals,
                 tracer_locals=self._tracer_locals,
                 chemistry_tracers=convection_tracers.tracers,
                 surface_rate=state.convection_state.deep_precipitation.surface_rate,

@@ -5,7 +5,7 @@ from ndsl import NDSLRuntime, QuantityFactory, State, StencilFactory
 
 from pyMoist.convection.gf.config import GFConfig, check_config
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
-from GEOSagcm_GridComp.GEOSphysics_GridComp.GEOSmoist_GridComp.pyMoist.pyMoist.convection.gf.cumulus_parameterization.cumulus_parameterization import CumulusParameterization
+from pyMoist.convection.gf.cumulus_parameterization import CumulusParameterization
 from pyMoist.convection.gf.locals import GFLocals
 from pyMoist.convection.gf.postprocessing import GFPostprocessing
 from pyMoist.convection.gf.preprocessing import GFPreprocessing
