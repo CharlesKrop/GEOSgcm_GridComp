@@ -278,6 +278,7 @@ CONTAINS
     !===========================================================================
 
     !$ser savepoint GFCumulusParameterization-Config
+    !$ser data SH_MD_DP=SH_MD_DP
     !$ser data DOWNDRAFT=DOWNDRAFT
     !$ser data FIX_NEGATIVES=FIX_NEGATIVES
     !$ser data VERT_DISCR=VERT_DISCR

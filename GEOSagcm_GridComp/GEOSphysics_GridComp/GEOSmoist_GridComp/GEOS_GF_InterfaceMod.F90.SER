@@ -475,7 +475,6 @@ subroutine GF_Initialize (MAPL, CF, CLOCK, IMPORT, EXPORT, RC)
     !$ser verbatim stop 'unknown GF_ENV_SETTING in GF-Config'
     !$ser verbatim end select
     !$ser savepoint GF-Config
-    !$ser data LM=LM
     !$ser data MOIST_DT=MOIST_DT
     !$ser data GF_DT=GF_DT
     !$ser data USE_PYMOIST_GF2020=USE_PYMOIST_GF2020
@@ -565,6 +564,9 @@ subroutine GF_Initialize (MAPL, CF, CLOCK, IMPORT, EXPORT, RC)
     !$ser data CUM_MAX_EDT_OCEAN=CUM_MAX_EDT_OCEAN
     !$ser data C1=C1
     !$ser data QRC_CRIT=QRC_CRIT
+    !$ser data ICE_FRACTION_POLYNOMIAL=ICE_FRACTION_POLYNOMIAL
+    !$ser data SIGMA_DX=SIGMA_DX
+    !$ser data SIGMA_EXP=SIGMA_EXP
 
 end subroutine GF_Initialize
 
