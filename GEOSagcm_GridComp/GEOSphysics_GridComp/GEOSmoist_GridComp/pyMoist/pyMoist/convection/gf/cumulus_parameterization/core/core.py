@@ -47,8 +47,12 @@ class CumulusParameterizationCore(NDSLRuntime):
             use_gcc_washout: Per-species GEOS-Chem washout flags, required for tracer transport.
         """
         super().__init__(stencil_factory)
-        ndsl_log.warning("Cumulus parameterization plume core is not implemented; results are incomplete.")
+
+        # make configuration visible at runtime
         self._config = config
+        self._scheme_config = scheme_config
+
+        # initialize locals for the cumulus parameterization core
         self._locals = CumulusParameterizationCoreLocals.make_locals(
             quantity_factory,
             data_dimensions={
@@ -58,7 +62,8 @@ class CumulusParameterizationCore(NDSLRuntime):
                 TENDENCY_DIM: 8,
             },
         )
-        self._scheme_config = scheme_config
+
+        # Initialize cumulus parameterization core components.
         # 1. Scheme parameters & initialization.
         self._scheme_parameters_and_initialization = SchemeParametersAndInitialization(stencil_factory, config, scheme_config)
 
@@ -69,9 +74,7 @@ class CumulusParameterizationCore(NDSLRuntime):
         self._convective_triggering_and_vertical_bounds = ConvectiveTriggeringAndVerticalBounds(stencil_factory, quantity_factory, config, scheme_config)
 
         # 4. Updraft plume model & boundary determination.
-        self._updraft_plume_model_and_boundary_determination = UpdraftPlumeModelAndBoundaryDetermination(
-            stencil_factory, quantity_factory, config, scheme_config
-        )
+        self._updraft_plume_model_and_boundary_determination = UpdraftPlumeModelAndBoundaryDetermination(stencil_factory, quantity_factory, config, scheme_config)
 
         # 5. Downdraft plume model.
         self._downdraft_plume_model = DowndraftPlumeModel(stencil_factory, quantity_factory, scheme_config)
@@ -80,17 +83,11 @@ class CumulusParameterizationCore(NDSLRuntime):
         self._closure_and_cloud_work_function = ClosureAndCloudWorkFunction(stencil_factory, config, scheme_config)
 
         # 7. Environmental feedbacks & mass conservation.
-        self._environmental_feedbacks_and_mass_conservation = EnvironmentalFeedbacksAndMassConservation(
-            stencil_factory, quantity_factory, config, scheme_config
-        )
+        self._environmental_feedbacks_and_mass_conservation = EnvironmentalFeedbacksAndMassConservation(stencil_factory, quantity_factory, config, scheme_config)
 
         # 8. Grid-scale feedbacks & chemistry transport.
         self._grid_scale_feedbacks_and_chemistry_transport = GridScaleFeedbacksAndChemistryTransport(stencil_factory, quantity_factory, config, scheme_config)
-        self._chemistry_transport = (
-            ChemistryTransport(stencil_factory, quantity_factory, config, use_gcc_washout)
-            if config.USE_TRACER_TRANSP == 1
-            else None
-        )
+        self._chemistry_transport = ChemistryTransport(stencil_factory, quantity_factory, config, use_gcc_washout) if config.USE_TRACER_TRANSP == 1 else None
 
     def __call__(
         self,

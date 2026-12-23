@@ -135,7 +135,7 @@ class CumulusParameterizationConfig:
     internal: InternalHardcodedConstants = field(default_factory=InternalHardcodedConstants)
 
 
-# Recorded in v11.11.0/GF2020-Config.nc and GF-Config.nc.
+# Values selected for translation tests in v11.11.0/GFCumulusParameterization-Config.nc and GF-Config.nc.
 CUMULUS_TESTED_VALUES = {
     "SHALLOW": {0},
     "USE_TRACER_TRANSP": {1},
@@ -175,7 +175,7 @@ CUMULUS_TESTED_VALUES = {
     "USE_LINEAR_SUBCL_MF": {0},
     "USE_MEMORY": {-1},
     "OVERSHOOT": {0.0},
-    "ICE_FRACTION_POLYNOMIAL": set(),
+    "ICE_FRACTION_POLYNOMIAL": {3},
     "ZERO_DIFF_ENTR": {0},
     "ZERO_DIFF_VVEL": {0},
     "AUTOCONV": {2},
@@ -198,7 +198,7 @@ CUMULUS_IMPLEMENTED_UNTESTED_VALUES = {
     "MOIST_TRIGGER": {0},
     "AUTOCONV": {1, 3, 4, 5, 6, 7},
     "FRAC_MODIS": {0},
-    "ICE_FRACTION_POLYNOMIAL": {1, 2, 3},
+    "ICE_FRACTION_POLYNOMIAL": {1, 2},
     "USE_LINEAR_SUBCL_MF": {1},
     "USE_MEMORY": {0, *range(1, 11), 20},
     "ZERO_DIFF_ENTR": {1},
@@ -288,8 +288,8 @@ def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> 
 
     if untested:
         ndsl_log.warning(
-            "Implemented GF2020 configuration values not requested by "
-            "v11.11.0 GF configuration data:\n  - " + "\n  - ".join(untested)
+            "The following cumulus parameterization configuration options are "
+            "implemented but have not been tested. Proceed with caution:\n  - " + "\n  - ".join(untested)
         )
     if unimplemented:
         raise NotImplementedError("Unsupported cumulus parameterization configuration:\n  - " + "\n  - ".join(unimplemented))

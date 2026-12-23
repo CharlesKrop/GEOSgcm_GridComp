@@ -112,7 +112,7 @@ class GFConfig:
     """Enable the convective-cloud correction."""
 
 
-# Recorded in v11.11.0/GF-Config.nc.
+# Values selected for translation tests in v11.11.0/GF-Config.nc.
 GF_TESTED_VALUES = {
     "USE_GF2020": {1},
     "USE_CUP_2M_MOISTURE": {False},
@@ -159,8 +159,8 @@ def check_config(config: GFConfig) -> None:
 
     if untested:
         ndsl_log.warning(
-            "Implemented GF configuration values not requested by "
-            "v11.11.0/GF-Config.nc:\n  - " + "\n  - ".join(untested)
+            "The following GF configuration options are implemented but have not "
+            "been tested. Proceed with caution:\n  - " + "\n  - ".join(untested)
         )
     if unimplemented:
         raise NotImplementedError("Unsupported GF configuration:\n  - " + "\n  - ".join(unimplemented))
