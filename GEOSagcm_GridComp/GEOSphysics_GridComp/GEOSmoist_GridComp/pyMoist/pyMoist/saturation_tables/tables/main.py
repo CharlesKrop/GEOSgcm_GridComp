@@ -210,9 +210,7 @@ class SaturationVaporPressureTable:
         if self._mapl_esw is None:
             if self._formulation != SaturationFormulation.Staars:
                 raise ValueError("The MAPL liquid saturation table currently supports only the Starr formulation")
-            mapl_esw = self._quantity_factory.zeros(
-                [I_DIM, J_DIM, K_DIM], "Pa", dtype=Float64, allow_mismatch_float_precision=True
-            )
+            mapl_esw = self._quantity_factory.zeros([I_DIM, J_DIM, K_DIM], "Pa", dtype=Float64, allow_mismatch_float_precision=True)
             for i in range(TABLESIZE):
                 t = Float64(i) * Float64(DELTA_T) + Float64(TMINTBL)
                 t = max(Float64(TMINLQU), min(t, Float64(TMAXTBL)))

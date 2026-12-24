@@ -158,9 +158,6 @@ def check_config(config: GFConfig) -> None:
             unimplemented.append(f"{name}={value} (unsupported value)")
 
     if untested:
-        ndsl_log.warning(
-            "The following GF configuration options are implemented but have not "
-            "been tested. Proceed with caution:\n  - " + "\n  - ".join(untested)
-        )
+        ndsl_log.warning("The following GF configuration options are implemented but have not " "been tested. Proceed with caution:\n  - " + "\n  - ".join(untested))
     if unimplemented:
         raise NotImplementedError("Unsupported GF configuration:\n  - " + "\n  - ".join(unimplemented))

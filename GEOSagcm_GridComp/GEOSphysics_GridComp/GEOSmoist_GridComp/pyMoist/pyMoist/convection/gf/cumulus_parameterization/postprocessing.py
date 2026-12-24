@@ -1,7 +1,6 @@
-
 from ndsl import Local, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, GlobalTable, computation, float32, interval
+from ndsl.dsl.gt4py import FORWARD, PARALLEL, GlobalTable, K, computation, float32, interval
 from ndsl.dsl.typing import Float, Float64, FloatField, FloatFieldIJ, Int, IntFieldIJ
 from ndsl.stencils.basic_operations import set_value
 from ndsl.stencils.basic_operations_2d import copy_2d

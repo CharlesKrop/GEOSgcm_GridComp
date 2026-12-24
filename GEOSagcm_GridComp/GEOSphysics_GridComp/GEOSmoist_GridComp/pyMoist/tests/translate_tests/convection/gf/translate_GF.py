@@ -1,7 +1,8 @@
 """Translation test for the full GF convection driver."""
 
+from translate_tests.convection.gf._savepoint_support import STATE_FIELDS, GFSavepointSupport
+
 from pyMoist.convection.gf.gf import GF
-from translate_tests.convection.gf._savepoint_support import GFSavepointSupport, STATE_FIELDS
 
 
 class TranslateGF(GFSavepointSupport):

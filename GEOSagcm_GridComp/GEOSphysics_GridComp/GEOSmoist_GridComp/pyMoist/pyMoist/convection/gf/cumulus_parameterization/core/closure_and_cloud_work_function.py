@@ -1,6 +1,6 @@
 from ndsl import Local, NDSLRuntime, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.gt4py import FORWARD, K, PARALLEL, computation, interval, sqrt
+from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, computation, interval, sqrt
 from ndsl.dsl.typing import FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.constants import MAPL_GRAV

@@ -1,6 +1,6 @@
 """Single-moment updraft moisture and first-guess velocity calculations."""
 
-from ndsl.dsl.gt4py import FORWARD, K, PARALLEL, computation, exp, interval, sqrt
+from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, computation, exp, interval, sqrt
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.convection.gf.cumulus_parameterization import constants
@@ -66,10 +66,22 @@ def initialize_updraft_moisture(
         source = 0.0
         subcloud_offset = 0.0
         if error_code[0, 0][plume] == 0:
-            source = get_cloud_bc(
-                vapor_cloud, pressure, vapor_cloud, origin_level[0, 0][plume],
-                ocean_fraction, BC_METH, layer_depth, k_end, 0.0, False,
-            ) + vapor_excess + 0.5 * additive_buoyancy / XLV
+            source = (
+                get_cloud_bc(
+                    vapor_cloud,
+                    pressure,
+                    vapor_cloud,
+                    origin_level[0, 0][plume],
+                    ocean_fraction,
+                    BC_METH,
+                    layer_depth,
+                    k_end,
+                    0.0,
+                    False,
+                )
+                + vapor_excess
+                + 0.5 * additive_buoyancy / XLV
+            )
             if not LIGHT and plume == constants.SHALLOW and USE_LINEAR_SUBCL_MF == 1:
                 sum_dp = 0.0
                 sum_vapor = 0.0
@@ -166,17 +178,12 @@ def integrate_updraft_moisture(
             denom = mass_flux[0, 0, -1] - 0.5 * detrainment[0, 0, -1] + entrainment[0, 0, -1]
             if denom > 0.0:
                 vapor = (
-                    vapor[0, 0, -1] * mass_flux[0, 0, -1]
-                    - 0.5 * detrainment[0, 0, -1] * vapor[0, 0, -1]
-                    + entrainment[0, 0, -1] * environment_vapor[0, 0, -1]
+                    vapor[0, 0, -1] * mass_flux[0, 0, -1] - 0.5 * detrainment[0, 0, -1] * vapor[0, 0, -1] + entrainment[0, 0, -1] * environment_vapor[0, 0, -1]
                 ) / denom
                 if K == start_level + 1:
                     vapor = vapor + vapor_excess * entrainment[0, 0, -1] / denom
                 if not LIGHT:
-                    condensate[0, 0, 0][plume] = (
-                        condensate[0, 0, -1][plume] * mass_flux[0, 0, -1]
-                        - 0.5 * detrainment[0, 0, -1] * condensate[0, 0, -1][plume]
-                    ) / denom
+                    condensate[0, 0, 0][plume] = (condensate[0, 0, -1][plume] * mass_flux[0, 0, -1] - 0.5 * detrainment[0, 0, -1] * condensate[0, 0, -1][plume]) / denom
             else:
                 vapor = vapor[0, 0, -1]
                 if not LIGHT:
@@ -326,7 +333,7 @@ def first_guess_velocity(
     with computation(PARALLEL), interval(...):
         velocity = 0.0
         if ZERO_DIFF_VVEL == 1 and error_code[0, 0][plume] == 0 and K <= cloud_base[0, 0][plume]:
-            velocity = max(1.0, velocity_scale ** 2)
+            velocity = max(1.0, velocity_scale**2)
 
     with computation(FORWARD), interval(1, None):
         if ZERO_DIFF_VVEL == 1 and error_code[0, 0][plume] == 0:

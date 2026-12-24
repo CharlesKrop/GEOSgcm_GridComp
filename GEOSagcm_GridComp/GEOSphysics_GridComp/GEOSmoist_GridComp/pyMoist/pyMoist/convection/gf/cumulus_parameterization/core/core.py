@@ -1,4 +1,4 @@
-from ndsl import Local, NDSLRuntime, Quantity, QuantityFactory, StencilFactory, ndsl_log
+from ndsl import Local, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.dsl.typing import Int
 
 from pyMoist.convection.gf.config import GFConfig
@@ -9,10 +9,7 @@ from pyMoist.convection.gf.cumulus_parameterization.core.convective_triggering_a
 from pyMoist.convection.gf.cumulus_parameterization.core.downdraft_plume_model import DowndraftPlumeModel
 from pyMoist.convection.gf.cumulus_parameterization.core.environmental_feedbacks_and_mass_conservation import EnvironmentalFeedbacksAndMassConservation
 from pyMoist.convection.gf.cumulus_parameterization.core.environmental_thermodynamics_and_profiles import EnvironmentalThermodynamicsAndProfiles
-from pyMoist.convection.gf.cumulus_parameterization.core.grid_scale_feedbacks_and_chemistry_transport import (
-    ChemistryTransport,
-    GridScaleFeedbacksAndChemistryTransport,
-)
+from pyMoist.convection.gf.cumulus_parameterization.core.grid_scale_feedbacks_and_chemistry_transport import ChemistryTransport, GridScaleFeedbacksAndChemistryTransport
 from pyMoist.convection.gf.cumulus_parameterization.core.locals import (
     ENSEMBLE_DIM,
     FORCING_ENSEMBLE_DIM,

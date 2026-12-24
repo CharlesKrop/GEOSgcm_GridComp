@@ -685,9 +685,7 @@ class PlumeLocals:
             "dtype": Float,
         }
     )
-    zuo: Local = dataclasses.field(
-        metadata={"name": "zuo", "dims": IJK, "units": "1", "dtype": Float}
-    )
+    zuo: Local = dataclasses.field(metadata={"name": "zuo", "dims": IJK, "units": "1", "dtype": Float})
     zd: Local = dataclasses.field(
         metadata={
             "name": "zd",
@@ -856,12 +854,8 @@ class PlumeLocals:
             "dtype": Float,
         }
     )
-    up_massentro: Local = dataclasses.field(
-        metadata={"name": "up_massentro", "dims": IJK, "units": "1", "dtype": Float}
-    )
-    up_massdetro: Local = dataclasses.field(
-        metadata={"name": "up_massdetro", "dims": IJK, "units": "1", "dtype": Float}
-    )
+    up_massentro: Local = dataclasses.field(metadata={"name": "up_massentro", "dims": IJK, "units": "1", "dtype": Float})
+    up_massdetro: Local = dataclasses.field(metadata={"name": "up_massdetro", "dims": IJK, "units": "1", "dtype": Float})
     up_massdetr: Local = dataclasses.field(
         metadata={
             "name": "up_massdetr",

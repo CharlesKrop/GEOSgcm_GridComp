@@ -2,7 +2,7 @@ import dataclasses
 
 from ndsl import Local, LocalState, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.gt4py import BACKWARD, FORWARD, K, PARALLEL, computation, exp, interval, sqrt
+from ndsl.dsl.gt4py import BACKWARD, FORWARD, PARALLEL, K, computation, exp, interval, sqrt
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int
 
 from pyMoist.constants import MAPL_GRAV
@@ -375,9 +375,7 @@ def _tracer_implicit_coefficients(
                 if USE_TRACER_SCAVEN > 0:
                     value = value - 0.5 * (flux_up * scavenged[0, 0, 0][species] + flux_up_next * scavenged[0, 0, 1][species]) * beta
                 value = value + (1.0 - ALP1) * beta * (
-                    -fm * chemistry.at(K=max(0, K - 1), ddim=[species])
-                    + (fm_next - fp) * chemistry[0, 0, 0][species]
-                    + fp_next * chemistry[0, 0, 1][species]
+                    -fm * chemistry.at(K=max(0, K - 1), ddim=[species]) + (fm_next - fp) * chemistry[0, 0, 0][species] + fp_next * chemistry[0, 0, 1][species]
                 )
                 rhs[0, 0, 0][species] = value
                 species += 1
@@ -486,16 +484,15 @@ def _tracer_residual(
             while species < NUMBER_OF_TRACERS:
                 evap = (
                     -0.5
-                    * (mass * downdraft_mass_flux[0, 0, 0][plume] * evaporated[0, 0, 0][species]
-                       + mass * downdraft_mass_flux[0, 0, 1][plume] * evaporated[0, 0, 1][species])
-                    * GRAV / dp * edt
+                    * (
+                        mass * downdraft_mass_flux[0, 0, 0][plume] * evaporated[0, 0, 0][species]
+                        + mass * downdraft_mass_flux[0, 0, 1][plume] * evaporated[0, 0, 1][species]
+                    )
+                    * GRAV
+                    / dp
+                    * edt
                 )
-                wetdep = (
-                    0.5
-                    * (mass * updraft_mass_flux * scavenged[0, 0, 0][species]
-                       + mass * updraft_mass_flux[0, 0, 1] * scavenged[0, 0, 1][species])
-                    * GRAV / dp
-                )
+                wetdep = 0.5 * (mass * updraft_mass_flux * scavenged[0, 0, 0][species] + mass * updraft_mass_flux[0, 0, 1] * scavenged[0, 0, 1][species]) * GRAV / dp
                 residual[0, 0][species] = residual[0, 0][species] + (wetdep - evap) * dp / GRAV
                 species += 1
     with computation(PARALLEL), interval(0, -1):
@@ -625,32 +622,50 @@ class ChemistryTransport(NDSLRuntime):
         self._locals = ChemistryTransportLocals.make_locals(quantity_factory, data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers})
         ntr = {"NUMBER_OF_TRACERS": number_of_tracers}
         self._tracer_cloud_levels = stencil_factory.from_dims_halo(
-            func=_tracer_cloud_levels, compute_dims=[I_DIM, J_DIM, K_DIM], externals=ntr,
+            func=_tracer_cloud_levels,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals=ntr,
         )
         self._tracer_cloud_boundary = stencil_factory.from_dims_halo(
-            func=_tracer_cloud_boundary, compute_dims=[I_DIM, J_DIM, K_DIM], externals={**ntr, "BC_METH": config.BC_METH},
+            func=_tracer_cloud_boundary,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={**ntr, "BC_METH": config.BC_METH},
         )
         self._tracer_updraft = stencil_factory.from_dims_halo(
-            func=_tracer_updraft, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_tracer_updraft,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={**ntr, "GRAV": MAPL_GRAV, "MID": constants.MID, "USE_TRACER_SCAVEN": config.USE_TRACER_SCAVEN},
         )
         self._tracer_downdraft = stencil_factory.from_dims_halo(
-            func=_tracer_downdraft, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_tracer_downdraft,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={**ntr, "GRAV": MAPL_GRAV, "USE_TRACER_EVAP": config.USE_TRACER_EVAP},
         )
         self._tracer_implicit_coefficients = stencil_factory.from_dims_halo(
-            func=_tracer_implicit_coefficients, compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={**ntr, "GRAV": MAPL_GRAV, "DTIME": config.DTIME, "ALP1": config.ALP1,
-                       "USE_TRACER_EVAP": config.USE_TRACER_EVAP, "USE_TRACER_SCAVEN": config.USE_TRACER_SCAVEN},
+            func=_tracer_implicit_coefficients,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={
+                **ntr,
+                "GRAV": MAPL_GRAV,
+                "DTIME": config.DTIME,
+                "ALP1": config.ALP1,
+                "USE_TRACER_EVAP": config.USE_TRACER_EVAP,
+                "USE_TRACER_SCAVEN": config.USE_TRACER_SCAVEN,
+            },
         )
         self._tracer_implicit_solve = stencil_factory.from_dims_halo(
-            func=_tracer_implicit_solve, compute_dims=[I_DIM, J_DIM, K_DIM], externals={**ntr, "DTIME": config.DTIME},
+            func=_tracer_implicit_solve,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={**ntr, "DTIME": config.DTIME},
         )
         self._tracer_residual = stencil_factory.from_dims_halo(
-            func=_tracer_residual, compute_dims=[I_DIM, J_DIM, K_DIM], externals={**ntr, "GRAV": MAPL_GRAV},
+            func=_tracer_residual,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={**ntr, "GRAV": MAPL_GRAV},
         )
         self._restore_tracer_transport_fluxes = stencil_factory.from_dims_halo(
-            func=_restore_tracer_transport_fluxes, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_restore_tracer_transport_fluxes,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
         )
 
     def __call__(
@@ -734,41 +749,134 @@ class ChemistryTransport(NDSLRuntime):
         self._tracer_cloud_levels(plume, error, chemistry, self._locals.cloud)
         self._tracer_cloud_boundary(plume, layer_depth, error, source_level, ocean_fraction, pressure, self._locals.cloud, self._locals.boundary)
         self._tracer_updraft(
-            plume, error, source_level, cloud_top, cloud_height, cloud_pressure, cloud_temperature, cloud_condensate,
-            deep_velocity, mid_velocity, base_mass_flux, updraft_flux, updraft_entrainment, updraft_detrainment, chemistry, self._locals.cloud,
-            self._locals.boundary, scavenging_fraction, henry_constants, self._locals.updraft, self._locals.scavenged, self._locals.total_scavenged,
+            plume,
+            error,
+            source_level,
+            cloud_top,
+            cloud_height,
+            cloud_pressure,
+            cloud_temperature,
+            cloud_condensate,
+            deep_velocity,
+            mid_velocity,
+            base_mass_flux,
+            updraft_flux,
+            updraft_entrainment,
+            updraft_detrainment,
+            chemistry,
+            self._locals.cloud,
+            self._locals.boundary,
+            scavenging_fraction,
+            henry_constants,
+            self._locals.updraft,
+            self._locals.scavenged,
+            self._locals.total_scavenged,
         )
         self._tracer_downdraft(
-            plume, error, downdraft_start, cloud_pressure, base_mass_flux, downdraft_flux, downdraft_entrainment, downdraft_detrainment,
-            downdraft_rain, integrated_rain, integrated_evaporation, chemistry, self._locals.cloud, self._locals.total_scavenged,
-            self._locals.downdraft, self._locals.evaporated,
+            plume,
+            error,
+            downdraft_start,
+            cloud_pressure,
+            base_mass_flux,
+            downdraft_flux,
+            downdraft_entrainment,
+            downdraft_detrainment,
+            downdraft_rain,
+            integrated_rain,
+            integrated_evaporation,
+            chemistry,
+            self._locals.cloud,
+            self._locals.total_scavenged,
+            self._locals.downdraft,
+            self._locals.evaporated,
         )
         self._tracer_implicit_coefficients(
-            plume, error, cloud_top, cloud_pressure, base_mass_flux, efficiency, environment_flux, updraft_flux, downdraft_flux,
-            chemistry, self._locals.updraft, self._locals.downdraft, self._locals.scavenged, self._locals.evaporated,
-            self._locals.lower, self._locals.diagonal, self._locals.upper, self._locals.rhs,
+            plume,
+            error,
+            cloud_top,
+            cloud_pressure,
+            base_mass_flux,
+            efficiency,
+            environment_flux,
+            updraft_flux,
+            downdraft_flux,
+            chemistry,
+            self._locals.updraft,
+            self._locals.downdraft,
+            self._locals.scavenged,
+            self._locals.evaporated,
+            self._locals.lower,
+            self._locals.diagonal,
+            self._locals.upper,
+            self._locals.rhs,
         )
         if plume == constants.DEEP:
             self._tracer_implicit_solve(
-                plume, error, cloud_top, self._locals.lower, self._locals.diagonal, self._locals.upper, self._locals.factor,
-                self._locals.rhs, chemistry, tendency_deep,
+                plume,
+                error,
+                cloud_top,
+                self._locals.lower,
+                self._locals.diagonal,
+                self._locals.upper,
+                self._locals.factor,
+                self._locals.rhs,
+                chemistry,
+                tendency_deep,
             )
             self._tracer_residual(
-                plume, error, cloud_top, cloud_pressure, base_mass_flux, efficiency, updraft_flux, downdraft_flux,
-                self._locals.scavenged, self._locals.evaporated, self._locals.residual, tendency_deep,
+                plume,
+                error,
+                cloud_top,
+                cloud_pressure,
+                base_mass_flux,
+                efficiency,
+                updraft_flux,
+                downdraft_flux,
+                self._locals.scavenged,
+                self._locals.evaporated,
+                self._locals.residual,
+                tendency_deep,
             )
         else:
             self._tracer_implicit_solve(
-                plume, error, cloud_top, self._locals.lower, self._locals.diagonal, self._locals.upper, self._locals.factor,
-                self._locals.rhs, chemistry, tendency_mid,
+                plume,
+                error,
+                cloud_top,
+                self._locals.lower,
+                self._locals.diagonal,
+                self._locals.upper,
+                self._locals.factor,
+                self._locals.rhs,
+                chemistry,
+                tendency_mid,
             )
             self._tracer_residual(
-                plume, error, cloud_top, cloud_pressure, base_mass_flux, efficiency, updraft_flux, downdraft_flux,
-                self._locals.scavenged, self._locals.evaporated, self._locals.residual, tendency_mid,
+                plume,
+                error,
+                cloud_top,
+                cloud_pressure,
+                base_mass_flux,
+                efficiency,
+                updraft_flux,
+                downdraft_flux,
+                self._locals.scavenged,
+                self._locals.evaporated,
+                self._locals.residual,
+                tendency_mid,
             )
         self._restore_tracer_transport_fluxes(
-            plume, error, base_mass_flux, integrated_rain, stored_updraft_flux, downdraft_flux, stored_updraft_entrainment,
-            stored_updraft_detrainment, downdraft_entrainment, downdraft_detrainment, updraft_rain, downdraft_rain,
+            plume,
+            error,
+            base_mass_flux,
+            integrated_rain,
+            stored_updraft_flux,
+            downdraft_flux,
+            stored_updraft_entrainment,
+            stored_updraft_detrainment,
+            downdraft_entrainment,
+            downdraft_detrainment,
+            updraft_rain,
+            downdraft_rain,
         )
 
 
@@ -1140,18 +1248,25 @@ class GridScaleFeedbacksAndChemistryTransport(NDSLRuntime):
         self._locals = GridScaleFeedbackLocals.make_locals(quantity_factory)
         thermodynamics = {"CP": constants.CP, "GRAV": MAPL_GRAV, "XLV": constants.XLV}
         self._kinetic_energy_to_heating = stencil_factory.from_dims_halo(
-            func=_kinetic_energy_to_heating, compute_dims=[I_DIM, J_DIM, K_DIM], externals=thermodynamics,
+            func=_kinetic_energy_to_heating,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals=thermodynamics,
         )
         self._ensemble_mass_flux = stencil_factory.from_dims_halo(
-            func=_ensemble_mass_flux, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_ensemble_mass_flux,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={**thermodynamics, "DEEP": constants.DEEP, "DTIME": config.DTIME, "MAX_TQ_TEND": scheme_config.general.MAX_TQ_TEND},
         )
         self._ensemble_tendencies = stencil_factory.from_dims_halo(func=_ensemble_tendencies, compute_dims=[I_DIM, J_DIM, K_DIM])
         self._rain_evaporation_below_cloud_base = stencil_factory.from_dims_halo(
-            func=_rain_evaporation_below_cloud_base, compute_dims=[I_DIM, J_DIM, K_DIM], externals=thermodynamics,
+            func=_rain_evaporation_below_cloud_base,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals=thermodynamics,
         )
         self._plume_diagnostics = stencil_factory.from_dims_halo(
-            func=_plume_diagnostics, compute_dims=[I_DIM, J_DIM, K_DIM], externals={**thermodynamics, "DEEP": constants.DEEP},
+            func=_plume_diagnostics,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={**thermodynamics, "DEEP": constants.DEEP},
         )
 
     def __call__(
@@ -1270,26 +1385,99 @@ class GridScaleFeedbacksAndChemistryTransport(NDSLRuntime):
             choice = self._config.CLOSURE_CONGESTUS
             adjustment = self._scheme_config.physics.CUM_FADJ_MASSFLX[constants.MID]
         self._kinetic_energy_to_heating(
-            plume, error, cloud_top, cloud_pressure, u, v, tendency_u, tendency_v, tendency_t,
-            self._locals.dissipated_energy, self._locals.momentum_change,
+            plume,
+            error,
+            cloud_top,
+            cloud_pressure,
+            u,
+            v,
+            tendency_u,
+            tendency_v,
+            tendency_t,
+            self._locals.dissipated_energy,
+            self._locals.momentum_change,
         )
         self._ensemble_mass_flux(
-            plume, choice, adjustment, error, cloud_base, cloud_top, cloud_pressure, scale, convection_fraction,
-            diurnal_adjustment, ensemble, ensemble_precipitation, mid_closure, tendency_t, tendency_vapor, mass_flux, precipitation,
+            plume,
+            choice,
+            adjustment,
+            error,
+            cloud_base,
+            cloud_top,
+            cloud_pressure,
+            scale,
+            convection_fraction,
+            diurnal_adjustment,
+            ensemble,
+            ensemble_precipitation,
+            mid_closure,
+            tendency_t,
+            tendency_vapor,
+            mass_flux,
+            precipitation,
         )
         self._ensemble_tendencies(
-            plume, error, cloud_top, mass_flux, normalized_rain, tendency_t, tendency_vapor, tendency_condensate,
-            tendency_u, tendency_v, tendency_buoyancy, output_t, output_vapor, output_condensate, output_u, output_v,
-            output_buoyancy, precipitation,
+            plume,
+            error,
+            cloud_top,
+            mass_flux,
+            normalized_rain,
+            tendency_t,
+            tendency_vapor,
+            tendency_condensate,
+            tendency_u,
+            tendency_v,
+            tendency_buoyancy,
+            output_t,
+            output_vapor,
+            output_condensate,
+            output_u,
+            output_v,
+            output_buoyancy,
+            precipitation,
         )
         self._rain_evaporation_below_cloud_base(
-            plume, error, cloud_base, cloud_top, cloud_pressure, surface_pressure, environment_vapor, saturation_vapor,
-            updraft_rain, downdraft_rain, mass_flux, efficiency, precipitation, output_t, output_vapor, output_buoyancy,
-            precipitation_flux, evaporation_flux, evaporation_below_cloud,
+            plume,
+            error,
+            cloud_base,
+            cloud_top,
+            cloud_pressure,
+            surface_pressure,
+            environment_vapor,
+            saturation_vapor,
+            updraft_rain,
+            downdraft_rain,
+            mass_flux,
+            efficiency,
+            precipitation,
+            output_t,
+            output_vapor,
+            output_buoyancy,
+            precipitation_flux,
+            evaporation_flux,
+            evaporation_below_cloud,
         )
         self._plume_diagnostics(
-            plume, error, cloud_top, cloud_pressure, cloud_height, cloud_energy, updraft_vapor, mass_flux, precipitation,
-            precipitation_flux, evaporation_flux, accumulated_evaporation, deep_precipitation_flux, updraft_temperature,
-            subsidence_energy, subsidence_vapor, subsidence_temperature, initial_work, forced_work,
-            output_initial_work, output_forced_work, precipitation_rate,
+            plume,
+            error,
+            cloud_top,
+            cloud_pressure,
+            cloud_height,
+            cloud_energy,
+            updraft_vapor,
+            mass_flux,
+            precipitation,
+            precipitation_flux,
+            evaporation_flux,
+            accumulated_evaporation,
+            deep_precipitation_flux,
+            updraft_temperature,
+            subsidence_energy,
+            subsidence_vapor,
+            subsidence_temperature,
+            initial_work,
+            forced_work,
+            output_initial_work,
+            output_forced_work,
+            precipitation_rate,
         )

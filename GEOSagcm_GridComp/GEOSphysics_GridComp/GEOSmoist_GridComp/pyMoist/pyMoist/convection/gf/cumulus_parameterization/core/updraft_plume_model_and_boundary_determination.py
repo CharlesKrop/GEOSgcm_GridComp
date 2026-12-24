@@ -2,7 +2,7 @@ import dataclasses
 
 from ndsl import Local, LocalState, NDSLRuntime, QuantityFactory, StencilFactory, ndsl_log
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.gt4py import BACKWARD, FORWARD, K, PARALLEL, computation, exp, interval, tanh
+from ndsl.dsl.gt4py import BACKWARD, FORWARD, PARALLEL, K, computation, exp, interval, tanh
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntField, IntFieldIJ
 
 from pyMoist.constants import MAPL_GRAV
@@ -188,9 +188,7 @@ def _cloud_limits(
                         else:
                             dz = cloud_height.at(K=base) - cloud_height.at(K=base - 1)
                             mixing = entrainment.at(K=base - 1, ddim=[plume]) * dz
-                            parcel_energy = (
-                                (1.0 - 0.5 * mixing) * parcel_energy + mixing * forced_energy.at(K=base - 1)
-                            ) / (1.0 + 0.5 * mixing)
+                            parcel_energy = ((1.0 - 0.5 * mixing) * parcel_energy + mixing * forced_energy.at(K=base - 1)) / (1.0 + 0.5 * mixing)
                             if base == search_start + 1:
                                 parcel_energy = parcel_energy + additive
                     else:
@@ -219,8 +217,16 @@ def _cloud_limits(
                     else:
                         origin_level[0, 0][plume] = origin_level[0, 0][plume] + 1
                         forced_source_energy = get_cloud_bc(
-                            forced_energy_cloud, pressure, temperature_perturbation, origin_level[0, 0][plume],
-                            ocean_fraction, BC_METH, layer_depth, k_end, additive, True,
+                            forced_energy_cloud,
+                            pressure,
+                            temperature_perturbation,
+                            origin_level[0, 0][plume],
+                            ocean_fraction,
+                            BC_METH,
+                            layer_depth,
+                            k_end,
+                            additive,
+                            True,
                         )
                         search_start = search_start + 1
             if error_code[0, 0][plume] == 0:
@@ -360,9 +366,7 @@ def _rates_up_profile(
             elif K <= k_end - 3:
                 dz = cloud_height - cloud_height[0, 0, -1]
                 mixing = entrainment[0, 0, -1][plume] * dz
-                energy_profile = (
-                    (1.0 - 0.5 * mixing) * energy_profile[0, 0, -1] + mixing * forced_energy[0, 0, -1]
-                ) / (1.0 + 0.5 * mixing)
+                energy_profile = ((1.0 - 0.5 * mixing) * energy_profile[0, 0, -1] + mixing * forced_energy[0, 0, -1]) / (1.0 + 0.5 * mixing)
 
 
 def _rates_up_top(
@@ -1105,12 +1109,7 @@ def _apply_subcloud_energy_offset(
     from __externals__ import USE_LINEAR_SUBCL_MF
 
     with computation(PARALLEL), interval(...):
-        if (
-            plume == constants.SHALLOW
-            and USE_LINEAR_SUBCL_MF == 1
-            and error_code[0, 0][plume] == 0
-            and K <= start_level
-        ):
+        if plume == constants.SHALLOW and USE_LINEAR_SUBCL_MF == 1 and error_code[0, 0][plume] == 0 and K <= start_level:
             updraft_energy = cloud_energy + energy_offset
 
 
@@ -1180,16 +1179,8 @@ def _final_updraft_moist_static_energy_and_momentum(
 
     with computation(FORWARD), interval(1, None):
         if error_code[0, 0][plume] == 0 and K > start_level and K <= cloud_top[0, 0][plume] + 1:
-            denominator = (
-                current_mass_flux[0, 0, -1]
-                - 0.5 * mass_detrainment[0, 0, -1]
-                + mass_entrainment[0, 0, -1]
-            )
-            momentum_denominator = (
-                current_mass_flux[0, 0, -1]
-                - 0.5 * momentum_detrainment[0, 0, -1]
-                + momentum_entrainment[0, 0, -1]
-            )
+            denominator = current_mass_flux[0, 0, -1] - 0.5 * mass_detrainment[0, 0, -1] + mass_entrainment[0, 0, -1]
+            momentum_denominator = current_mass_flux[0, 0, -1] - 0.5 * momentum_detrainment[0, 0, -1] + momentum_entrainment[0, 0, -1]
             if denominator > 0.0 and momentum_denominator > 0.0:
                 energy = (
                     energy[0, 0, -1] * current_mass_flux[0, 0, -1]
@@ -1205,19 +1196,13 @@ def _final_updraft_moist_static_energy_and_momentum(
                     updraft_u[0, 0, -1] * current_mass_flux[0, 0, -1]
                     - 0.5 * momentum_detrainment[0, 0, -1] * updraft_u[0, 0, -1]
                     + momentum_entrainment[0, 0, -1] * environment_u[0, 0, -1]
-                    - PGCON
-                    * 0.5
-                    * (current_mass_flux + current_mass_flux[0, 0, -1])
-                    * (cloud_u - cloud_u[0, 0, -1])
+                    - PGCON * 0.5 * (current_mass_flux + current_mass_flux[0, 0, -1]) * (cloud_u - cloud_u[0, 0, -1])
                 ) / momentum_denominator
                 updraft_v = (
                     updraft_v[0, 0, -1] * current_mass_flux[0, 0, -1]
                     - 0.5 * momentum_detrainment[0, 0, -1] * updraft_v[0, 0, -1]
                     + momentum_entrainment[0, 0, -1] * environment_v[0, 0, -1]
-                    - PGCON
-                    * 0.5
-                    * (current_mass_flux + current_mass_flux[0, 0, -1])
-                    * (cloud_v - cloud_v[0, 0, -1])
+                    - PGCON * 0.5 * (current_mass_flux + current_mass_flux[0, 0, -1]) * (cloud_v - cloud_v[0, 0, -1])
                 ) / momentum_denominator
             else:
                 energy = energy[0, 0, -1]

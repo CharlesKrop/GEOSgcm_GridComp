@@ -2,7 +2,7 @@ import dataclasses
 
 from ndsl import Local, LocalState, NDSLRuntime, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.gt4py import BACKWARD, FORWARD, K, PARALLEL, computation, interval
+from ndsl.dsl.gt4py import BACKWARD, FORWARD, PARALLEL, K, computation, interval
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.constants import MAPL_GRAV
@@ -78,12 +78,14 @@ def _downdraft_efficiency(
                 pressure_sum += dp
                 level += 1
             shear = 1.0e3 * shear_sum / pressure_sum
-            pef = 1.591 - 0.639 * shear + 0.0953 * shear ** 2 - 0.00496 * shear ** 3
+            pef = 1.591 - 0.639 * shear + 0.0953 * shear**2 - 0.00496 * shear**3
             pef = max(min(pef, 0.9), 0.1)
             base_height = height.at(K=cloud_base[0, 0][plume]) * 3.281e-3
             prezk = 0.02
             if base_height > 3.0:
-                prezk = 0.96729352 + base_height * (-0.70034167 + base_height * (0.162179896 + base_height * (-1.2569798e-2 + base_height * (4.2772e-4 - base_height * 5.44e-6))))
+                prezk = 0.96729352 + base_height * (
+                    -0.70034167 + base_height * (0.162179896 + base_height * (-1.2569798e-2 + base_height * (4.2772e-4 - base_height * 5.44e-6)))
+                )
             if base_height > 25.0:
                 prezk = 2.4
             pefb = max(min(1.0 / (1.0 + prezk), 0.9), 0.1)
@@ -248,7 +250,8 @@ def _explicit_feedbacks(
             tendency_vapor = (
                 -(zu_next * updraft_vapor[0, 0, 1] - zu * updraft_vapor) * GRAV / dp
                 + (zd_next * downdraft_vapor[0, 0, 1] - zd * downdraft_vapor) * GRAV / dp * efficiency
-                - condensation + evaporation
+                - condensation
+                + evaporation
             )
             tendency_buoyancy = efficiency * downdraft_detrainment[0, 0, 0][plume] * 0.5 * (downdraft_buoyancy[0, 0, 1] + downdraft_buoyancy) * GRAV / dp
             subsidence_vapor = (
@@ -325,12 +328,14 @@ def _implicit_momentum(
             prev_u = u.at(K=max(0, K - 1))
             prev_v = v.at(K=max(0, K - 1))
             rhs_u = (
-                u - (updraft_flux[0, 0, 1] * updraft_u[0, 0, 1] - updraft_flux * updraft_u) * beta
+                u
+                - (updraft_flux[0, 0, 1] * updraft_u[0, 0, 1] - updraft_flux * updraft_u) * beta
                 + (downdraft_flux[0, 0, 1][plume] * downdraft_u[0, 0, 1] - downdraft_flux[0, 0, 0][plume] * downdraft_u) * beta * efficiency
                 + (1.0 - ALP1) * beta * (-fm * prev_u + (fm_next - fp) * u + fp_next * u[0, 0, 1])
             )
             rhs_v = (
-                v - (updraft_flux[0, 0, 1] * updraft_v[0, 0, 1] - updraft_flux * updraft_v) * beta
+                v
+                - (updraft_flux[0, 0, 1] * updraft_v[0, 0, 1] - updraft_flux * updraft_v) * beta
                 + (downdraft_flux[0, 0, 1][plume] * downdraft_v[0, 0, 1] - downdraft_flux[0, 0, 0][plume] * downdraft_v) * beta * efficiency
                 + (1.0 - ALP1) * beta * (-fm * prev_v + (fm_next - fp) * v + fp_next * v[0, 0, 1])
             )
@@ -408,7 +413,9 @@ def _update_environment(
             if modified_vapor <= 0.0:
                 modified_vapor = 1.0e-8
             tendency_temperature = (1.0 / CP) * (tendency_energy - XLV * tendency_vapor)
-            modified_temperature = ((1.0 / CP) * tendency_energy - (XLV / CP) * (tendency_vapor + tendency_condensate * (1.0 + (XLF / XLV) * (1.0 - liquid_fraction)))) * mass_flux_factor + temperature
+            modified_temperature = (
+                (1.0 / CP) * tendency_energy - (XLV / CP) * (tendency_vapor + tendency_condensate * (1.0 + (XLF / XLV) * (1.0 - liquid_fraction)))
+            ) * mass_flux_factor + temperature
             subsidence_temperature = (1.0 / CP) * (subsidence_energy - XLV * subsidence_vapor)
     with computation(PARALLEL), interval(-2, -1):
         if error[0, 0][plume] == 0:
@@ -450,8 +457,16 @@ def _modified_cloud_source(
     with computation(FORWARD), interval(0, 1):
         if error[0, 0][plume] == 0:
             average = get_cloud_bc(
-                tendency_energy, pressure, tendency_energy, updraft_origin[0, 0][plume],
-                ocean_fraction, BC_METH, layer_depth, k_end, 0.0, False,
+                tendency_energy,
+                pressure,
+                tendency_energy,
+                updraft_origin[0, 0][plume],
+                ocean_fraction,
+                BC_METH,
+                layer_depth,
+                k_end,
+                0.0,
+                False,
             )
             modified_source_energy = average * mass_flux_factor + forced_source_energy
 
@@ -820,47 +835,58 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
         )
         self._environmental_mass_flux = stencil_factory.from_dims_halo(func=_environmental_mass_flux, compute_dims=[I_DIM, J_DIM, K_DIM])
         self._explicit_feedbacks = stencil_factory.from_dims_halo(
-            func=_explicit_feedbacks, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_explicit_feedbacks,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"ALP1": config.ALP1, "GRAV": MAPL_GRAV, "XLF": constants.XLF},
         )
         self._implicit_momentum = stencil_factory.from_dims_halo(
-            func=_implicit_momentum, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_implicit_momentum,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"ALP1": config.ALP1, "DTIME": config.DTIME, "GRAV": MAPL_GRAV},
         )
         self._update_environment = stencil_factory.from_dims_halo(
-            func=_update_environment, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_update_environment,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"CP": constants.CP, "XLF": constants.XLF, "XLV": constants.XLV},
         )
         self._modified_cloud_source = stencil_factory.from_dims_halo(
-            func=_modified_cloud_source, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_modified_cloud_source,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"BC_METH": config.BC_METH},
         )
         thermodynamics = {"CP": constants.CP, "GRAV": MAPL_GRAV, "XLV": constants.XLV, "MAX_QSAT": constants.MAX_QSAT}
         self._cup_env = stencil_factory.from_dims_halo(
-            func=cup_env, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=cup_env,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={**thermodynamics, "SATUR_CALC": scheme_config.general.SATUR_CALC},
         )
         self._cup_env_clev = stencil_factory.from_dims_halo(
-            func=cup_env_clev, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=cup_env_clev,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={**thermodynamics, "CLEV_GRID": scheme_config.general.CLEV_GRID},
         )
         self._modified_cloud_energy = stencil_factory.from_dims_halo(
-            func=_modified_cloud_energy, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_modified_cloud_energy,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"XLF": constants.XLF},
         )
         self._modified_cloud_work = stencil_factory.from_dims_halo(
-            func=_modified_cloud_work, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_modified_cloud_work,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"CP": constants.CP, "GRAV": MAPL_GRAV},
         )
         self._precipitation_ensemble = stencil_factory.from_dims_halo(
-            func=_precipitation_ensemble, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_precipitation_ensemble,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
         )
         self._deep_and_mid_closure = stencil_factory.from_dims_halo(
-            func=_deep_and_mid_closure, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_deep_and_mid_closure,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"DEEP": constants.DEEP, "DICYCLE": config.DICYCLE, "DTIME": config.DTIME, "GRAV": MAPL_GRAV},
         )
         self._effective_precipitation = stencil_factory.from_dims_halo(
-            func=_effective_precipitation, compute_dims=[I_DIM, J_DIM, K_DIM],
+            func=_effective_precipitation,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
         )
 
     def __call__(
@@ -992,31 +1018,104 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
             modified_temperature: Input/output modified model-level temperature [K].
         """
         self._downdraft_efficiency(
-            plume, error, cloud_base, cloud_top, u, v, height, pressure, updraft_precipitation,
-            downdraft_evaporation, minimum_efficiency, maximum_efficiency, downdraft_scale,
-            efficiency, ensemble_efficiency, scaled_efficiency,
+            plume,
+            error,
+            cloud_base,
+            cloud_top,
+            u,
+            v,
+            height,
+            pressure,
+            updraft_precipitation,
+            downdraft_evaporation,
+            minimum_efficiency,
+            maximum_efficiency,
+            downdraft_scale,
+            efficiency,
+            ensemble_efficiency,
+            scaled_efficiency,
         )
         self._environmental_mass_flux(plume, error, updraft_flux, downdraft_flux, scaled_efficiency, environment_flux)
 
         # 7.1 Vertical discretization feedback forms.
         self._explicit_feedbacks(
-            plume, error, cloud_top, scaled_efficiency, cloud_pressure, cloud_height, updraft_flux, downdraft_flux,
-            updraft_u, updraft_v, downdraft_u, downdraft_v, cloud_u, cloud_v, updraft_energy, downdraft_energy,
-            environment_energy, updraft_vapor, downdraft_vapor, environment_vapor, updraft_condensate, updraft_rain,
-            downdraft_rain, updraft_detrainment, downdraft_detrainment, downdraft_buoyancy, c1d, melting,
-            tendency_u, tendency_v, tendency_energy, tendency_vapor, tendency_condensate, tendency_buoyancy,
-            subsidence_energy, subsidence_vapor,
+            plume,
+            error,
+            cloud_top,
+            scaled_efficiency,
+            cloud_pressure,
+            cloud_height,
+            updraft_flux,
+            downdraft_flux,
+            updraft_u,
+            updraft_v,
+            downdraft_u,
+            downdraft_v,
+            cloud_u,
+            cloud_v,
+            updraft_energy,
+            downdraft_energy,
+            environment_energy,
+            updraft_vapor,
+            downdraft_vapor,
+            environment_vapor,
+            updraft_condensate,
+            updraft_rain,
+            downdraft_rain,
+            updraft_detrainment,
+            downdraft_detrainment,
+            downdraft_buoyancy,
+            c1d,
+            melting,
+            tendency_u,
+            tendency_v,
+            tendency_energy,
+            tendency_vapor,
+            tendency_condensate,
+            tendency_buoyancy,
+            subsidence_energy,
+            subsidence_vapor,
         )
         if self._config.ALP1 > 0.0:
             self._implicit_momentum(
-                plume, error, cloud_top, scaled_efficiency, cloud_pressure, environment_flux, updraft_flux,
-                downdraft_flux, updraft_u, updraft_v, downdraft_u, downdraft_v, u, v,
-                self._locals.rhs_u, self._locals.rhs_v, self._locals.upper, tendency_u, tendency_v,
+                plume,
+                error,
+                cloud_top,
+                scaled_efficiency,
+                cloud_pressure,
+                environment_flux,
+                updraft_flux,
+                downdraft_flux,
+                updraft_u,
+                updraft_v,
+                downdraft_u,
+                downdraft_v,
+                u,
+                v,
+                self._locals.rhs_u,
+                self._locals.rhs_v,
+                self._locals.upper,
+                tendency_u,
+                tendency_v,
             )
         self._update_environment(
-            plume, error, mass_flux_factor, model_energy, model_vapor, model_temperature, liquid_fraction,
-            tendency_energy, tendency_vapor, tendency_condensate, subsidence_energy, subsidence_vapor,
-            tendency_temperature, subsidence_temperature, modified_energy, modified_vapor, modified_temperature,
+            plume,
+            error,
+            mass_flux_factor,
+            model_energy,
+            model_vapor,
+            model_temperature,
+            liquid_fraction,
+            tendency_energy,
+            tendency_vapor,
+            tendency_condensate,
+            subsidence_energy,
+            subsidence_vapor,
+            tendency_temperature,
+            subsidence_temperature,
+            modified_energy,
+            modified_vapor,
+            modified_temperature,
         )
 
     def complete_closure(
@@ -1162,35 +1261,121 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
             choice = self._config.CLOSURE_CONGESTUS
 
         self._modified_cloud_source(
-            plume, layer_depth, error, updraft_origin, ocean_fraction, pressure, tendency_energy,
-            mass_flux_factor, forced_source_energy, modified_source_energy,
+            plume,
+            layer_depth,
+            error,
+            updraft_origin,
+            ocean_fraction,
+            pressure,
+            tendency_energy,
+            mass_flux_factor,
+            forced_source_energy,
+            modified_source_energy,
         )
         self._cup_env(
-            plume, error, modified_temperature, modified_vapor, pressure, modified_height,
-            modified_saturation, modified_energy, modified_saturated_energy,
+            plume,
+            error,
+            modified_temperature,
+            modified_vapor,
+            pressure,
+            modified_height,
+            modified_saturation,
+            modified_energy,
+            modified_saturated_energy,
         )
         self._cup_env_clev(
-            plume, error, modified_temperature, modified_saturation, modified_vapor, modified_energy,
-            modified_saturated_energy, modified_height, pressure, u, v, surface_pressure, topography,
-            cloud_saturation, cloud_vapor, cloud_energy, cloud_saturated_energy, cloud_height, cloud_pressure,
-            cloud_gamma, cloud_temperature, cloud_u, cloud_v,
+            plume,
+            error,
+            modified_temperature,
+            modified_saturation,
+            modified_vapor,
+            modified_energy,
+            modified_saturated_energy,
+            modified_height,
+            pressure,
+            u,
+            v,
+            surface_pressure,
+            topography,
+            cloud_saturation,
+            cloud_vapor,
+            cloud_energy,
+            cloud_saturated_energy,
+            cloud_height,
+            cloud_pressure,
+            cloud_gamma,
+            cloud_temperature,
+            cloud_u,
+            cloud_v,
         )
         self._modified_cloud_energy(
-            plume, error, cloud_top, start_level, modified_source_energy, modified_flux, updraft_entrainment,
-            updraft_detrainment, modified_energy, cloud_saturated_energy, liquid_fraction, condensate, modified_cloud_energy,
+            plume,
+            error,
+            cloud_top,
+            start_level,
+            modified_source_energy,
+            modified_flux,
+            updraft_entrainment,
+            updraft_detrainment,
+            modified_energy,
+            cloud_saturated_energy,
+            liquid_fraction,
+            condensate,
+            modified_cloud_energy,
         )
         self._modified_cloud_work(
-            plume, error, lcl, cloud_base, cloud_top, modified_cloud_energy, cloud_energy, cloud_saturated_energy,
-            cloud_height, modified_flux, cloud_gamma, cloud_temperature, modified_buoyancy, modified_work,
+            plume,
+            error,
+            lcl,
+            cloud_base,
+            cloud_top,
+            modified_cloud_energy,
+            cloud_energy,
+            cloud_saturated_energy,
+            cloud_height,
+            modified_flux,
+            cloud_gamma,
+            cloud_temperature,
+            modified_buoyancy,
+            modified_work,
         )
         self._precipitation_ensemble(
-            plume, error, cloud_top, efficiency, autoconversion, updraft_rain, downdraft_rain,
-            precipitation_ensemble, error2, error3,
+            plume,
+            error,
+            cloud_top,
+            efficiency,
+            autoconversion,
+            updraft_rain,
+            downdraft_rain,
+            precipitation_ensemble,
+            error2,
+            error3,
         )
         self._deep_and_mid_closure(
-            plume, choice, error, updraft_origin, cloud_base, pbl_level, ocean_fraction, cloud_pressure, omega,
-            forced_vapor, forcing_energy, forced_cloud_energy, forced_cloud_environment_energy, velocity_scale,
-            work, forced_work, modified_work, boundary_work, mass_flux_factor, adjustment_time,
-            precipitation_ensemble, deep_ensemble, mid_ensemble, moisture_convergence, diurnal_adjustment,
+            plume,
+            choice,
+            error,
+            updraft_origin,
+            cloud_base,
+            pbl_level,
+            ocean_fraction,
+            cloud_pressure,
+            omega,
+            forced_vapor,
+            forcing_energy,
+            forced_cloud_energy,
+            forced_cloud_environment_energy,
+            velocity_scale,
+            work,
+            forced_work,
+            modified_work,
+            boundary_work,
+            mass_flux_factor,
+            adjustment_time,
+            precipitation_ensemble,
+            deep_ensemble,
+            mid_ensemble,
+            moisture_convergence,
+            diurnal_adjustment,
         )
         self._effective_precipitation(plume, error, efficiency, updraft_rain, downdraft_rain, effective_rain)

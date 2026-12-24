@@ -7,7 +7,6 @@ from typing import get_args
 
 import numpy as np
 from f90nml import Namelist
-
 from ndsl import Quantity, State, StencilFactory
 from ndsl.stencils.testing.grid import Grid
 from ndsl.stencils.testing.savepoint import DataLoader
@@ -18,12 +17,7 @@ from ndsl.utils import safe_assign_array
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import CumulusParameterizationConfig
 from pyMoist.convection.gf.locals import GFLocals
-from pyMoist.convection_tracers import (
-    CONVECTION_TRACER_DIM,
-    SIZE_FOUR_DIM,
-    SIZE_THREE_DIM,
-    ConvectionTracers,
-)
+from pyMoist.convection_tracers import CONVECTION_TRACER_DIM, SIZE_FOUR_DIM, SIZE_THREE_DIM, ConvectionTracers
 from pyMoist.state import PhysicsState
 
 
@@ -157,6 +151,8 @@ LOCAL_FIELDS = {
     "REVSU": "evaporation_sublimation",
     "PRFIL": "precipitation_flux",
 }
+
+
 def clear_unmapped_optional_fields(state: State, mapped: set[int]) -> None:
     """Disable optional host exports absent from this savepoint.
 
