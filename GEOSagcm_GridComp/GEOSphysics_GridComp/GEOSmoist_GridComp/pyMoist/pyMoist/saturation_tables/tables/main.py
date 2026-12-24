@@ -1,13 +1,13 @@
 from ndsl import QuantityFactory, StencilFactory, SubtileGridSizer
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.gt4py import PARALLEL, K, computation, interval
-from ndsl.dsl.typing import Float, FloatField, Int
+from ndsl.dsl.typing import Float, Float64, FloatField, Int
 
-from pyMoist.saturation_tables.constants import DELTA_T, MAPL_TICE, TABLESIZE, TMINLQU, TMINTBL, TMIX
+from pyMoist.saturation_tables.constants import DELTA_T, MAPL_TICE, TABLESIZE, TMAXTBL, TMINLQU, TMINTBL, TMIX
 from pyMoist.saturation_tables.formulation import SaturationFormulation
 from pyMoist.saturation_tables.tables.constants import IceExactConstants, LiquidExactConstants
 from pyMoist.saturation_tables.tables.ice_exact import ice_exact, ice_exact_no_stencil
-from pyMoist.saturation_tables.tables.liquid_exact import liquid_exact, liquid_exact_no_stencil
+from pyMoist.saturation_tables.tables.liquid_exact import _saturation_formulation_no_stencil, liquid_exact, liquid_exact_no_stencil
 
 
 def _compute_tables(ese: FloatField, esw: FloatField, esx: FloatField, formulation: Int):
@@ -139,6 +139,9 @@ class SaturationVaporPressureTable:
             backend=stencil_factory.backend,
         )
         quantity_factory = QuantityFactory(sizer, backend=stencil_factory.backend)
+        self._quantity_factory = quantity_factory
+        self._formulation = formulation
+        self._mapl_esw = None
 
         if formulation == SaturationFormulation.Staars:
             formulation_int = Int(1)
@@ -200,6 +203,22 @@ class SaturationVaporPressureTable:
     @property
     def esw(self):
         return self._estimated_esw.field[0, 0, :]
+
+    @property
+    def mapl_esw(self):
+        """Return MAPL's double-precision Starr liquid saturation-pressure table."""
+        if self._mapl_esw is None:
+            if self._formulation != SaturationFormulation.Staars:
+                raise ValueError("The MAPL liquid saturation table currently supports only the Starr formulation")
+            mapl_esw = self._quantity_factory.zeros(
+                [I_DIM, J_DIM, K_DIM], "Pa", dtype=Float64, allow_mismatch_float_precision=True
+            )
+            for i in range(TABLESIZE):
+                t = Float64(i) * Float64(DELTA_T) + Float64(TMINTBL)
+                t = max(Float64(TMINLQU), min(t, Float64(TMAXTBL)))
+                mapl_esw.field[0, 0, i] = _saturation_formulation_no_stencil(t, self._formulation, output_dtype=Float64)
+            self._mapl_esw = mapl_esw
+        return self._mapl_esw.field[0, 0, :]
 
     @property
     def esx(self):

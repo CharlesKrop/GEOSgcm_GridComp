@@ -1,6 +1,52 @@
-from ndsl.dsl.gt4py import floor, function, int32
+from ndsl.dsl.gt4py import float32, float64, floor, function, int32
 
 from pyMoist.saturation_tables.constants import DEGSUBS, ERFAC, ESFAC, MAPL_TICE, MAX_MIXING_RATIO, TABLESIZE, TMAXTBL, TMINLQU, TMINTBL
+
+
+@function
+def mapl_saturation_specific_humidity_liquid_surface(esw, t, p):
+    """Reproduce MAPL_EQsat's default Starr table-based liquid saturation.
+
+    Args:
+        esw: Double-precision liquid saturation-pressure table [Pa].
+        t: Temperature [K].
+        p: Pressure [Pa].
+
+    Returns:
+        Saturation specific humidity [kg kg-1].
+    """
+    from __externals__ import MAPL_EQSAT_REAL32, MAPL_ESFAC64
+
+    # Keep shared temporaries double; explicitly round the REAL32 overload.
+    position = float64(0.0)
+    if MAPL_EQSAT_REAL32:
+        position = float64(float32((float64(max(TMINLQU, min(t, TMAXTBL))) - float64(TMINTBL)) * DEGSUBS))
+    else:
+        position = (max(TMINLQU, min(t, TMAXTBL)) - float64(TMINTBL)) * DEGSUBS
+    index = int(floor(position))
+    if position > index:
+        index += 1
+    vapor_pressure = float64(0.0)
+    if MAPL_EQSAT_REAL32:
+        difference32 = float32(esw.A[index] - esw.A[max(index - 1, 0)])  # type: ignore
+        distance32 = float32(float32(index) - float32(position))
+        vapor_pressure = float64(float32(esw.A[index] - float64(float32(difference32 * distance32))))  # type: ignore
+    else:
+        difference = esw.A[index] - esw.A[max(index - 1, 0)]  # type: ignore
+        vapor_pressure = esw.A[index] - difference * (index - position)  # type: ignore
+    qsat = float64(0.0)
+    if float64(p) > 2.0 * vapor_pressure:
+        if MAPL_EQSAT_REAL32:
+            factor32 = float32(1.0 - MAPL_ESFAC64)
+            denominator32 = float32(1.0 / float32(p - float32(factor32 * float32(vapor_pressure))))
+            qsat = float64(float32(MAPL_ESFAC64 * vapor_pressure * float64(denominator32)))
+        else:
+            factor = 1.0 - MAPL_ESFAC64
+            denominator = 1.0 / (p - factor * vapor_pressure)
+            qsat = MAPL_ESFAC64 * vapor_pressure * denominator
+    else:
+        qsat = 0.5
+    return qsat
 
 
 @function

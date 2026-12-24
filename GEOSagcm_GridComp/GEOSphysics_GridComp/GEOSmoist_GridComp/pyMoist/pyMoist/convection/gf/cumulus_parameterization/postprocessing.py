@@ -1,8 +1,8 @@
 
 from ndsl import Local, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, computation, interval
-from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
+from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, GlobalTable, computation, float32, interval
+from ndsl.dsl.typing import Float, Float64, FloatField, FloatFieldIJ, Int, IntFieldIJ
 from ndsl.stencils.basic_operations import set_value
 from ndsl.stencils.basic_operations_2d import copy_2d
 
@@ -12,7 +12,12 @@ from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParamet
 from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals, CumulusParameterizationTracerLocals
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 from pyMoist.convection_tracers import FloatField_ConvectionTracers
-from pyMoist.saturation_tables import GlobalTable_saturation_tables, get_saturation_vapor_pressure_table, saturation_specific_humidity_liquid_surface
+from pyMoist.saturation_tables import get_saturation_vapor_pressure_table
+from pyMoist.saturation_tables.constants import ESFAC, TABLESIZE
+from pyMoist.saturation_tables.saturation_specific_humidity_functions import mapl_saturation_specific_humidity_liquid_surface
+
+
+MAPLLiquidSaturationTable = GlobalTable[(Float64, (int(TABLESIZE)))]
 
 
 def _select_columns(error_code: IntFieldIJPlume, do_this_column: IntFieldIJ) -> None:
@@ -284,15 +289,12 @@ def _plume_profiles(
     host_condensate: FloatField,
     host_precipitation_generated: FloatField,
     host_updraft_fraction: FloatField,
-    esw: GlobalTable_saturation_tables,
-    estlqu: Float,
+    esw: MAPLLiquidSaturationTable,
 ) -> None:
     """Accumulate one successful plume's host diagnostics and profiles.
 
     Driver profiles are bottom-to-top; host profiles are top-to-bottom. The
     feedback layer range includes one host layer above the plume cloud top.
-    The liquid-saturation helper follows the existing GF port but is not
-    numerically identical to Fortran's MAPL_EQsat.
 
     Args:
         plume: Plume index in deep, shallow, mid order.
@@ -326,10 +328,9 @@ def _plume_profiles(
         host_condensate: Input/output grid-mean convective condensate.
         host_precipitation_generated: Input/output generated precipitation.
         host_updraft_fraction: Input/output updraft area fraction.
-        esw: Input liquid-saturation vapor-pressure table.
-        estlqu: Input liquid table lower bound.
+        esw: Input double-precision MAPL liquid saturation-pressure table.
     """
-    from __externals__ import DTIME, ZERO_DIFF_VVEL, k_end
+    from __externals__ import DTIME, MAPL_EQSAT_REAL32, ZERO_DIFF_VVEL, k_end
 
     with computation(FORWARD), interval(...):
         if error_code[0, 0][plume] == 0 and K >= k_end - cloud_top[0, 0][plume] - 1:
@@ -339,14 +340,17 @@ def _plume_profiles(
             edt = downdraft_efficiency[0, 0][plume]
 
             # Deep convective total water flux
-            qsat, _ = saturation_specific_humidity_liquid_surface(
+            qsat = mapl_saturation_specific_humidity_liquid_surface(
                 esw=esw,
-                lqu=estlqu,
                 t=updraft_t.at(K=k_end - K, ddim=[plume]),
                 p=pressure.at(K=k_end - K),
             )
-            qsat = qsat + updraft_liquid.at(K=k_end - K, ddim=[plume]) / 0.033
-            host_total_water_flux[0, 0, 1] = host_total_water_flux[0, 0, 1] + xmb * up * (qsat - vapor.at(K=k_end - K))
+            if MAPL_EQSAT_REAL32:
+                qsat32 = float32(qsat) + updraft_liquid.at(K=k_end - K, ddim=[plume]) / 0.033
+                host_total_water_flux[0, 0, 1] = host_total_water_flux[0, 0, 1] + xmb * up * (qsat32 - vapor.at(K=k_end - K))
+            else:
+                qsat = qsat + updraft_liquid.at(K=k_end - K, ddim=[plume]) / 0.033
+                host_total_water_flux[0, 0, 1] = host_total_water_flux[0, 0, 1] + xmb * up * (qsat - vapor.at(K=k_end - K))
 
             # Total convective mass flux
             host_total_mass_flux[0, 0, 1] = host_total_mass_flux[0, 0, 1] + (up + down * edt) * xmb
@@ -407,8 +411,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         self._config = config
         self._scheme_config = scheme_config
         saturation_tables = get_saturation_vapor_pressure_table(stencil_factory)
-        self._esw = saturation_tables.esw
-        self._estlqu = saturation_tables.lqu
+        self._esw = saturation_tables.mapl_esw
 
         self._select_columns = stencil_factory.from_dims_halo(
             func=_select_columns,
@@ -456,6 +459,8 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             externals={
                 "DTIME": config.DTIME,
                 "ZERO_DIFF_VVEL": scheme_config.triggers.ZERO_DIFF_VVEL,
+                "MAPL_EQSAT_REAL32": Float is not Float64,
+                "MAPL_ESFAC64": Float64(ESFAC),
             },
         )
         self._set_value = stencil_factory.from_dims_halo(
@@ -760,7 +765,6 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                         host_precipitation_generated=precipitation_generated,
                         host_updraft_fraction=updraft_fraction,
                         esw=self._esw,
-                        estlqu=self._estlqu,
                     )
 
         # Diagnostics & final tendency extraction

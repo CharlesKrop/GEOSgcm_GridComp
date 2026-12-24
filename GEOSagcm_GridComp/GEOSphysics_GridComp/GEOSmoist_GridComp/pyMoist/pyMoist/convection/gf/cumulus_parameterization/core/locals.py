@@ -75,14 +75,6 @@ class EnvironmentLocals:
             "dtype": Float,
         }
     )
-    zo: Local = dataclasses.field(
-        metadata={
-            "name": "zo",
-            "dims": IJK,
-            "units": "m",
-            "dtype": Float,
-        }
-    )
     qes_cup: Local = dataclasses.field(
         metadata={
             "name": "qes_cup",

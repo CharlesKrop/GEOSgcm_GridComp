@@ -2,7 +2,7 @@ from typing import Optional
 
 import numpy as np
 from ndsl.dsl.gt4py import exp, function, log, log10, tanh
-from ndsl.dsl.typing import Float, Int
+from ndsl.dsl.typing import Float, Float64, Int
 
 from pyMoist.saturation_tables.constants import DELTA_T, ERFAC, ESFAC, MAPL_TICE, MAX_MIXING_RATIO, TMAXTBL, TMINLQU
 from pyMoist.saturation_tables.formulation import SaturationFormulation
@@ -78,7 +78,21 @@ def _saturation_formulation(
     return ex
 
 
-def _saturation_formulation_no_stencil(t: Float, formulation: SaturationFormulation = SaturationFormulation.Staars):
+def _saturation_formulation_no_stencil(
+    t: Float | Float64,
+    formulation: SaturationFormulation = SaturationFormulation.Staars,
+    output_dtype: type[np.float32] | type[np.float64] = Float,
+) -> np.float32 | np.float64:
+    """Evaluate the selected liquid saturation-pressure formulation.
+
+    Args:
+        t: Temperature [K].
+        formulation: Saturation-pressure formulation.
+        output_dtype: Type used to round the result.
+
+    Returns:
+        Saturation vapor pressure [Pa].
+    """
     if formulation == SaturationFormulation.Staars:
         tt = t - MAPL_TICE
         ex = (
@@ -109,7 +123,7 @@ def _saturation_formulation_no_stencil(t: Float, formulation: SaturationFormulat
             + np.tanh(LiquidExactConstants.CL[4] * (t - LiquidExactConstants.CL[5]))
             * (LiquidExactConstants.CL[6] + LiquidExactConstants.CL[7] / t + LiquidExactConstants.CL[8] * np.log(t) + LiquidExactConstants.CL[9] * t)
         )
-    return Float(ex)
+    return output_dtype(ex)
 
 
 @function

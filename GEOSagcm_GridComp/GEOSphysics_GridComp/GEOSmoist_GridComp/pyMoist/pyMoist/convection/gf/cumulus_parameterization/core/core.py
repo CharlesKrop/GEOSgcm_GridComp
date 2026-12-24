@@ -648,7 +648,7 @@ class CumulusParameterizationCore(NDSLRuntime):
                     cloud_top=cloud_top_level,
                     u=plume_environment_u,
                     v=plume_environment_v,
-                    height=self._locals.environment.zo,
+                    height=plume_environment_height,
                     pressure=plume_environment_pressure,
                     updraft_precipitation=integrated_precipitation,
                     downdraft_evaporation=self._locals.closure.pwevo,

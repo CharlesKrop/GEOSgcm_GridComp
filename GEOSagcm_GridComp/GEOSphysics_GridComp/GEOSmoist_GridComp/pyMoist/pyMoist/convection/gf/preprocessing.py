@@ -98,7 +98,7 @@ def _compute_tpwi(
         precipitable_water = mixing_ratio * mass
         saturation_precipitable_water = qsat * mass
 
-    with computation(FORWARD), interval(1, -1):
+    with computation(FORWARD), interval(1, None):
         qsat, _ = saturation_specific_humidity(t, p, esx)
         precipitable_water = precipitable_water + mixing_ratio * mass
         saturation_precipitable_water = saturation_precipitable_water + qsat * mass
