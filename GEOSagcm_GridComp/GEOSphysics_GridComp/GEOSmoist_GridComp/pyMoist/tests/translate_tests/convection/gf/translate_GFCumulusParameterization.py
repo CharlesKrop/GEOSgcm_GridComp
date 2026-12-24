@@ -26,7 +26,7 @@ class TranslateGFCumulusParameterization(GFSavepointSupport):
         """
         state, gf_locals, tracers, fields = self.make_inputs(inputs)
         parameterization = CumulusParameterization(
-            self.stencil_factory, self.quantity_factory, self.config, self.tracer_inputs["use_gcc_washout"], self.scheme_config
+            self.stencil_factory, self.quantity_factory, self.config, tracers.use_gcc_washout, self.scheme_config
         )
         parameterization(state, gf_locals, tracers)
         self.check_tracers(tracers)

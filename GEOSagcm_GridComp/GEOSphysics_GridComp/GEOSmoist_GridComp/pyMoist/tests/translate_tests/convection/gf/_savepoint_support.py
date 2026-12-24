@@ -234,14 +234,14 @@ class GFSavepointSupport(TranslateFortranData2Py):
                     saved_name = {"MIN_TRACER": "MINTRACER", "SMALLER_QV": "SMALLERQV"}.get(field.name, field.name)
                     np.testing.assert_equal(getattr(values, field.name), scheme[saved_name], err_msg=f"Fixed GF2020 constant {saved_name}")
 
-    def make_inputs(self, inputs: dict) -> tuple[PhysicsState, GFLocals, ConvectionTracers, dict[str, Quantity]]:
-        """Populate host state, saved GF workspace and tracer data dimensions.
+    def make_state_inputs(self, inputs: dict) -> tuple[PhysicsState, ConvectionTracers, dict[str, Quantity]]:
+        """Populate host and tracer state from serialized inputs.
 
         Args:
             inputs: Current phase's serialized fields.
 
         Returns:
-            Host state, external GF workspace, tracer state and named quantities.
+            Host state, tracer state and named host quantities.
         """
         tracer_dimensions = {CONVECTION_TRACER_DIM: int(self.config.NUMBER_OF_TRACERS), SIZE_FOUR_DIM: 4, SIZE_THREE_DIM: 3}
         for name, size in tracer_dimensions.items():
@@ -250,10 +250,8 @@ class GFSavepointSupport(TranslateFortranData2Py):
             else:
                 self.quantity_factory.add_data_dimensions({name: size})
         state = PhysicsState.full(self.quantity_factory, np.nan)
-        gf_locals = GFLocals.make_as_state(self.quantity_factory)
         tracers = ConvectionTracers.zeros(self.quantity_factory, data_dimensions=tracer_dimensions)
         fields = {name: attrgetter(path)(state) for name, path in STATE_FIELDS.items() if name in inputs}
-        fields.update({name: getattr(gf_locals, path) for name, path in LOCAL_FIELDS.items() if name in inputs})
         mapped = {id(quantity) for quantity in fields.values()}
         clear_unmapped_optional_fields(state, mapped)
         for name, quantity in fields.items():
@@ -262,6 +260,24 @@ class GFSavepointSupport(TranslateFortranData2Py):
             if name == "tracers":
                 values = np.moveaxis(values, 0, -1)
             safe_assign_array(getattr(tracers, name).field[:], values)
+        return state, tracers, fields
+
+    def make_inputs(self, inputs: dict) -> tuple[PhysicsState, GFLocals, ConvectionTracers, dict[str, Quantity]]:
+        """Populate host, tracer and saved GF workspace inputs.
+
+        Args:
+            inputs: Current phase's serialized fields.
+
+        Returns:
+            Host state, external GF workspace, tracer state and named quantities.
+        """
+        state, tracers, fields = self.make_state_inputs(inputs)
+        gf_locals = GFLocals.make_as_state(self.quantity_factory)
+        for name, path in LOCAL_FIELDS.items():
+            if name in inputs:
+                quantity = getattr(gf_locals, path)
+                safe_assign_array(quantity.field[:], inputs[name])
+                fields[name] = quantity
         return state, gf_locals, tracers, fields
 
     def check_tracers(self, tracers: ConvectionTracers) -> None:

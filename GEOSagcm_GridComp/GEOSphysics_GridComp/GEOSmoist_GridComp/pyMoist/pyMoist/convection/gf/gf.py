@@ -1,7 +1,6 @@
-from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-from ndsl import NDSLRuntime, QuantityFactory, State, StencilFactory
+from ndsl import NDSLRuntime, Quantity, QuantityFactory, State, StencilFactory
 
 from pyMoist.convection.gf.config import GFConfig, check_config
 from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
@@ -26,7 +25,7 @@ class GF(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        use_gcc_washout: Iterable[bool],
+        use_gcc_washout: Quantity,
         cumulus_parameterization_config: CumulusParameterizationConfig | None = None,
     ) -> None:
         """Initialize GF components and their shared workspace.

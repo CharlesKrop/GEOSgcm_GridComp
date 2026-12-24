@@ -1,6 +1,4 @@
-from collections.abc import Iterable
-
-from ndsl import Local, NDSLRuntime, QuantityFactory, StencilFactory, ndsl_log
+from ndsl import Local, NDSLRuntime, Quantity, QuantityFactory, StencilFactory, ndsl_log
 from ndsl.dsl.typing import Int
 
 from pyMoist.convection.gf.config import GFConfig
@@ -35,7 +33,7 @@ class CumulusParameterizationCore(NDSLRuntime):
         quantity_factory: QuantityFactory,
         config: GFConfig,
         scheme_config: CumulusParameterizationConfig,
-        use_gcc_washout: Iterable[bool],
+        use_gcc_washout: Quantity,
     ) -> None:
         """Allocate scratch for the plume loop.
 

@@ -1,7 +1,6 @@
-from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-from ndsl import NDSLRuntime, QuantityFactory, State, StencilFactory
+from ndsl import NDSLRuntime, Quantity, QuantityFactory, State, StencilFactory
 from ndsl.dsl.gt4py import IJ, IJK
 from ndsl.dsl.typing import Float
 from ndsl.quantity.data_dimensions_field import DataDimensionsField
@@ -38,7 +37,7 @@ class CumulusParameterization(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        use_gcc_washout: Iterable[bool],
+        use_gcc_washout: Quantity,
         cumulus_parameterization_config: CumulusParameterizationConfig | None = None,
     ) -> None:
         """Initialize the GF2020 phases and their shared workspaces.

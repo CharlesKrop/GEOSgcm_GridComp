@@ -1,7 +1,6 @@
 import dataclasses
-from collections.abc import Iterable
 
-from ndsl import Local, LocalState, NDSLRuntime, QuantityFactory, StencilFactory
+from ndsl import Local, LocalState, NDSLRuntime, Quantity, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.gt4py import BACKWARD, FORWARD, K, PARALLEL, computation, exp, interval, sqrt
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int
@@ -601,7 +600,7 @@ class ChemistryTransport(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        use_gcc_washout: Iterable[bool],
+        use_gcc_washout: Quantity,
     ) -> None:
         """Allocate tracer scratch and compile the transport stencils.
 
@@ -617,10 +616,10 @@ class ChemistryTransport(NDSLRuntime):
         """
         super().__init__(stencil_factory)
         number_of_tracers = int(config.NUMBER_OF_TRACERS)
-        flags = tuple(use_gcc_washout)
-        if len(flags) != number_of_tracers:
+        flags = use_gcc_washout.field
+        if flags.shape != (number_of_tracers,):
             raise ValueError("use_gcc_washout must contain one value per convection tracer")
-        if any(flags):
+        if bool(flags.any()):
             raise NotImplementedError("GF2020 GEOS-Chem tracer washout is not implemented")
         self._config = config
         self._locals = ChemistryTransportLocals.make_locals(quantity_factory, data_dimensions={CONVECTION_TRACER_DIM: number_of_tracers})
