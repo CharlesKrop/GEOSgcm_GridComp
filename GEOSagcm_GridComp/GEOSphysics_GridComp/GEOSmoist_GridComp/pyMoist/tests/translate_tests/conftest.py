@@ -5,6 +5,8 @@ import translate_tests
 
 os.environ["NDSL_LITERAL_PRECISION"] = "32"
 
+pytest_plugins = ("translate_tests._convection_tracer_plugin",)
+
 import ndsl.stencils.testing.conftest  # noqa: E402
 from ndsl.stencils.testing.conftest import *  # noqa: F403,F401, E402
 

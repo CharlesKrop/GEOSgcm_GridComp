@@ -1,5 +1,7 @@
 """All translate tests must be imported here to be automatically discoverable by `pytest"""
 
+from .convection.gf.translate_GF import TranslateGF
+from .convection.gf.translate_GFCumulusParameterization import TranslateGFCumulusParameterization
 from .microphysics.gfdl_1m.translate_GFDL1M import TranslateGFDL1M
 from .microphysics.gfdl_1m.translate_GFDL1M_Macrophysics import TranslateGFDL1M_Macrophysics
 from .microphysics.gfdl_1m.translate_GFDL1M_Microphysics import TranslateGFDL1M_Microphysics
@@ -13,6 +15,8 @@ from .translate_saturation_specific_humidity_functions import Translatesaturatio
 
 
 __all__ = [
+    "TranslateGF",
+    "TranslateGFCumulusParameterization",
     "TranslateGFDL1M",
     "TranslateGFDL1M_Macrophysics",
     "TranslateGFDL1M_Microphysics",
