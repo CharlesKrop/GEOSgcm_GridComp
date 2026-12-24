@@ -5,7 +5,6 @@ from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.typing import Bool, Float
 from ndsl.quantity.data_dimensions_field import DataDimensionsField
 
-
 # dimension names for convection tracers
 CONVECTION_TRACER_DIM = "convection_tracers"
 SIZE_THREE_DIM = "size_three_dimension"
@@ -72,7 +71,7 @@ class ConvectionTracers(State):
     )
     convfaci2g: Quantity = dataclasses.field(
         metadata={
-            "name": "fscav",
+            "name": "convfaci2g",
             "dims": [CONVECTION_TRACER_DIM],
             "units": "?",
             "intent": "?",
@@ -81,7 +80,7 @@ class ConvectionTracers(State):
     )
     retfactor: Quantity = dataclasses.field(
         metadata={
-            "name": "fscav",
+            "name": "retfactor",
             "dims": [CONVECTION_TRACER_DIM],
             "units": "?",
             "intent": "?",
@@ -90,7 +89,7 @@ class ConvectionTracers(State):
     )
     liq_and_gas: Quantity = dataclasses.field(
         metadata={
-            "name": "fscav",
+            "name": "liq_and_gas",
             "dims": [CONVECTION_TRACER_DIM],
             "units": "?",
             "intent": "?",
@@ -99,7 +98,7 @@ class ConvectionTracers(State):
     )
     online_cldliq: Quantity = dataclasses.field(
         metadata={
-            "name": "fscav",
+            "name": "online_cldliq",
             "dims": [CONVECTION_TRACER_DIM],
             "units": "?",
             "intent": "?",
@@ -108,7 +107,7 @@ class ConvectionTracers(State):
     )
     online_vud: Quantity = dataclasses.field(
         metadata={
-            "name": "fscav",
+            "name": "online_vud",
             "dims": [CONVECTION_TRACER_DIM],
             "units": "?",
             "intent": "?",
@@ -117,7 +116,7 @@ class ConvectionTracers(State):
     )
     ftemp_threshold: Quantity = dataclasses.field(
         metadata={
-            "name": "fscav",
+            "name": "ftemp_threshold",
             "dims": [CONVECTION_TRACER_DIM],
             "units": "?",
             "intent": "?",
@@ -126,7 +125,7 @@ class ConvectionTracers(State):
     )
     use_gcc_washout: Quantity = dataclasses.field(
         metadata={
-            "name": "fscav",
+            "name": "use_gcc_washout",
             "dims": [CONVECTION_TRACER_DIM],
             "units": "?",
             "intent": "?",
@@ -135,7 +134,7 @@ class ConvectionTracers(State):
     )
     use_gocart: Quantity = dataclasses.field(
         metadata={
-            "name": "fscav",
+            "name": "use_gocart",
             "dims": [CONVECTION_TRACER_DIM],
             "units": "?",
             "intent": "?",
@@ -144,7 +143,7 @@ class ConvectionTracers(State):
     )
     is_wetdep: Quantity = dataclasses.field(
         metadata={
-            "name": "fscav",
+            "name": "is_wetdep",
             "dims": [CONVECTION_TRACER_DIM],
             "units": "?",
             "intent": "?",
