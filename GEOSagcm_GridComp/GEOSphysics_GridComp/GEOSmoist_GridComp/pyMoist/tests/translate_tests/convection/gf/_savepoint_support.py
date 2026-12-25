@@ -15,11 +15,10 @@ from ndsl.testing.comparison import MultiModalFloatMetric
 from ndsl.utils import safe_assign_array
 
 from pyMoist.convection.gf.config import GFConfig
-from pyMoist.convection.gf.cumulus_parameterization import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.locals import GFLocals
 from pyMoist.convection_tracers import CONVECTION_TRACER_DIM, SIZE_FOUR_DIM, SIZE_THREE_DIM, ConvectionTracers
 from pyMoist.state import PhysicsState
-
 
 STATE_FIELDS = {
     "T": "atmos.t",
@@ -211,7 +210,7 @@ class GFSavepointSupport(TranslateFortranData2Py):
             resources[f"ENTR_{suffix}"] = resources["CUM_ENTR_RATE"][index]
             resources[f"AVE_LAYER_{suffix}"] = resources["CUM_AVE_LAYER"][index]
         self.config = GFConfig(**{field.name: field.type(resources[field.name]) for field in dataclasses.fields(GFConfig)})
-        self.scheme_config = CumulusParameterizationConfig(
+        self.scheme_config = GF2020CumulusParameterizationConfig(
             **{
                 group.name: group.type(
                     **{
@@ -220,7 +219,7 @@ class GFSavepointSupport(TranslateFortranData2Py):
                         if field.init
                     }
                 )
-                for group in dataclasses.fields(CumulusParameterizationConfig)
+                for group in dataclasses.fields(GF2020CumulusParameterizationConfig)
             }
         )
         for group in dataclasses.fields(self.scheme_config):

@@ -118,7 +118,6 @@ def get_cloud_bc(
 
 def source_moist_static_energy(
     plume: Int,
-    layer_depth: Float,
     error_code: IntFieldIJPlume,
     origin_level: IntFieldIJPlume,
     ocean_fraction: FloatFieldIJ,
@@ -136,7 +135,6 @@ def source_moist_static_energy(
 
     Args:
         plume: Plume index.
-        layer_depth: Source-layer averaging depth [hPa].
         error_code: Input per-plume column error codes.
         origin_level: Input zero-based source level by plume.
         ocean_fraction: Input ocean fraction.
@@ -150,9 +148,14 @@ def source_moist_static_energy(
         hkb: Input/output current source-parcel energy [J kg-1]; unchanged in error columns.
         hkbo: Input/output forced source-parcel energy [J kg-1]; unchanged in error columns.
     """
-    from __externals__ import BC_METH, CP, XLV, k_end
+    from __externals__ import AVE_LAYER_DP, AVE_LAYER_MD, AVE_LAYER_SH, BC_METH, CP, XLV, k_end
 
     with computation(FORWARD), interval(0, 1):
+        layer_depth = AVE_LAYER_DP
+        if plume == constants.SHALLOW:
+            layer_depth = AVE_LAYER_SH
+        elif plume == constants.MID:
+            layer_depth = AVE_LAYER_MD
         if error_code[0, 0][plume] == 0:
             origin = origin_level[0, 0][plume]
             additive = (XLV * vapor_excess + CP * temperature_excess) + additive_buoyancy

@@ -8,7 +8,7 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int
 from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.core.shared import cup_env, cup_env_clev
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldPlume, IntFieldIJPlume
 from pyMoist.shared.cloud_processes import ice_fraction
@@ -127,7 +127,7 @@ class EnvironmentalThermodynamicsAndProfiles(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        scheme_config: CumulusParameterizationConfig,
+        scheme_config: GF2020CumulusParameterizationConfig,
     ) -> None:
         """Allocate scratch and compile environmental profile stencils.
 

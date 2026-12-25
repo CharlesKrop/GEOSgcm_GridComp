@@ -123,8 +123,8 @@ class InternalHardcodedConstants:
 
 
 @dataclass
-class CumulusParameterizationConfig:
-    """GF2020 module controls grouped as in ConvPar_GF2020.
+class GF2020CumulusParameterizationConfig:
+    """GF2020 module controls grouped as in ConvPar_GF2020.F90.
 
     Defaults match the module declarations, before MAPL resource overrides.
     """
@@ -241,7 +241,7 @@ CUMULUS_UNIMPLEMENTED_VALUES = {
 }
 
 
-def check_config(config: CumulusParameterizationConfig, gf_config: GFConfig) -> None:
+def check_config(config: GF2020CumulusParameterizationConfig, gf_config: GFConfig) -> None:
     """Report scheme settings against the tested and implemented-value sets.
 
     Args:

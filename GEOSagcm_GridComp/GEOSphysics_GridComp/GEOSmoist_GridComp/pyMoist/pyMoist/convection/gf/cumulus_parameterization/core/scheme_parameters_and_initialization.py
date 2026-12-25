@@ -5,19 +5,15 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig, InternalHardcodedConstants
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig, InternalHardcodedConstants
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 from pyMoist.shared.atmos_recipes import sigma
-
 
 FloatFieldIJEnsemble = Field[IJ, (Float, InternalHardcodedConstants().ENSDIM)]
 
 
 def _trigger_excess(
     plume: Int,
-    use_excess_deep: Int,
-    use_excess_shallow: Int,
-    use_excess_mid: Int,
     ocean_fraction: FloatFieldIJ,
     temperature_excess: FloatFieldIJ,
     vapor_excess: FloatFieldIJ,
@@ -28,22 +24,21 @@ def _trigger_excess(
 
     Args:
         plume: Plume index in deep, shallow, mid order.
-        use_excess_deep: Deep-plume excess selector.
-        use_excess_shallow: Shallow-plume excess selector.
-        use_excess_mid: Mid-plume excess selector.
         ocean_fraction: Input ocean fraction.
         temperature_excess: Input surface temperature excess [K].
         vapor_excess: Input surface vapor excess [kg kg-1].
         plume_temperature_excess: Output plume temperature excess [K].
         plume_vapor_excess: Output plume vapor excess [kg kg-1].
     """
+    from __externals__ import USE_EXCESS_DEEP, USE_EXCESS_SHALLOW, USE_EXCESS_MID
+
     with computation(FORWARD), interval(0, 1):
         if plume == 0:
-            use_excess = use_excess_deep
+            use_excess = USE_EXCESS_DEEP
         elif plume == 1:
-            use_excess = use_excess_shallow
+            use_excess = USE_EXCESS_SHALLOW
         else:
-            use_excess = use_excess_mid
+            use_excess = USE_EXCESS_MID
         if use_excess == 0:
             plume_temperature_excess = 0.0
             plume_vapor_excess = 0.0
@@ -64,7 +59,6 @@ def _trigger_excess(
 
 
 def _thermodynamic_forcing(
-    dt: Float,
     temperature: FloatField,
     vapor: FloatField,
     grid_temperature_tendency: FloatField,
@@ -82,7 +76,6 @@ def _thermodynamic_forcing(
     Profiles use bottom-to-top indexing; the final level is outside ``ktf``.
 
     Args:
-        dt: Convection timestep [s].
         temperature: Input environmental temperature [K].
         vapor: Input environmental vapor [kg kg-1].
         grid_temperature_tendency: Input grid-scale temperature tendency [K s-1].
@@ -95,28 +88,18 @@ def _thermodynamic_forcing(
         pbl_vapor: Output vapor with PBL forcing only [kg kg-1].
         moist_static_energy_tendency: Output moist-static-energy tendency [J kg-1 s-1].
     """
-    from __externals__ import CP, SMALLER_QV, XLV
+    from __externals__ import DTIME, SMALLER_QV
 
     with computation(PARALLEL), interval(0, -1):
-        forced_temperature = temperature + (pbl_temperature_tendency + grid_temperature_tendency) * dt
-        forced_vapor = max(SMALLER_QV, vapor + (pbl_vapor_tendency + grid_vapor_tendency) * dt)
-        moist_static_energy_tendency = CP * (pbl_temperature_tendency + grid_temperature_tendency) + XLV * (pbl_vapor_tendency + grid_vapor_tendency)
-        pbl_temperature = temperature + pbl_temperature_tendency * dt
-        pbl_vapor = vapor + pbl_vapor_tendency * dt
+        forced_temperature = temperature + (pbl_temperature_tendency + grid_temperature_tendency) * DTIME
+        forced_vapor = max(SMALLER_QV, vapor + (pbl_vapor_tendency + grid_vapor_tendency) * DTIME)
+        moist_static_energy_tendency = constants.CP * (pbl_temperature_tendency + grid_temperature_tendency) + constants.XLV * (pbl_vapor_tendency + grid_vapor_tendency)
+        pbl_temperature = temperature + pbl_temperature_tendency * DTIME
+        pbl_vapor = vapor + pbl_vapor_tendency * DTIME
 
 
 def _physical_limits(
     plume: Int,
-    moist_trigger: Int,
-    cap_deep: Float,
-    cap_shallow: Float,
-    cap_mid: Float,
-    lambda_deep: Float,
-    lambda_mid: Float,
-    lambda_shallow_down: Float,
-    c0_deep: Float,
-    c0_shallow: Float,
-    c0_mid: Float,
     z_cloud_top_min: FloatFieldIJ,
     z_cloud_top_max: FloatFieldIJ,
     depth_min: FloatFieldIJ,
@@ -133,16 +116,6 @@ def _physical_limits(
 
     Args:
         plume: Plume index in deep, shallow, mid order.
-        moist_trigger: Relative-humidity capping trigger selector.
-        cap_deep: Deep maximum inversion depth [hPa].
-        cap_shallow: Shallow maximum inversion depth [hPa].
-        cap_mid: Mid maximum inversion depth [hPa].
-        lambda_deep: Deep momentum coefficient.
-        lambda_mid: Mid momentum coefficient.
-        lambda_shallow_down: Shallow and downdraft momentum coefficient.
-        c0_deep: Deep autoconversion coefficient [m-1].
-        c0_shallow: Shallow autoconversion coefficient [m-1].
-        c0_mid: Mid autoconversion coefficient [m-1].
         z_cloud_top_min: Output minimum cloud-top height [m].
         z_cloud_top_max: Output maximum cloud-top height [m].
         depth_min: Output minimum cloud depth [m].
@@ -155,7 +128,7 @@ def _physical_limits(
         lambau_dp: Output updraft momentum coefficient.
         lambau_dn: Output downdraft momentum coefficient.
     """
-    from __externals__ import PGCON
+    from __externals__ import PGCON, MOIST_TRIGGER, CAP_DEEP, CAP_SHALLOW, CAP_MID, LAMBDA_DEEP, LAMBDA_MID, LAMBDA_SHALLOW_DOWN, C0_DEEP, C0_SHALLOW, C0_MID
 
     with computation(FORWARD), interval(0, 1):
         if plume == 0:
@@ -165,11 +138,11 @@ def _physical_limits(
             zkbmax = 3000.0  # Surface or low-level based.
             zcutdown = 5000.0  # Originates from mid-level dry air.
             z_detr = 1000.0  # Forms distinct cold pool in PBL.
-            cap_max = cap_deep
-            lambau_dp = lambda_deep
-            lambau_dn = lambda_shallow_down
-            c0 = c0_deep
-            if moist_trigger != 0:
+            cap_max = CAP_DEEP
+            lambau_dp = LAMBDA_DEEP
+            lambau_dn = LAMBDA_SHALLOW_DOWN
+            c0 = C0_DEEP
+            if MOIST_TRIGGER != 0:
                 cap_max_increment = 90.0
             else:
                 cap_max_increment = 20.0
@@ -180,11 +153,11 @@ def _physical_limits(
             zkbmax = 4500.0  # Must be <= z_cloud_top_max - depth_min.
             zcutdown = 4000.0  # Shifted upward for the deeper congestus profile.
             z_detr = 1000.0  # Evaporates in deep sub-cloud layer.
-            cap_max = cap_mid
-            lambau_dp = lambda_mid
-            lambau_dn = lambda_shallow_down
-            c0 = c0_mid
-            if moist_trigger != 0:
+            cap_max = CAP_MID
+            lambau_dp = LAMBDA_MID
+            lambau_dn = LAMBDA_SHALLOW_DOWN
+            c0 = C0_MID
+            if MOIST_TRIGGER != 0:
                 cap_max_increment = 90.0
             else:
                 cap_max_increment = 20.0
@@ -195,11 +168,11 @@ def _physical_limits(
             zkbmax = 1500.0  # Strictly PBL driven.
             zcutdown = 1500.0  # Very shallow if at all.
             z_detr = 300.0  # Small detrainment right at surface.
-            cap_max = cap_shallow
-            lambau_dp = lambda_shallow_down
-            lambau_dn = lambda_shallow_down
-            c0 = c0_shallow
-            if moist_trigger != 0:
+            cap_max = CAP_SHALLOW
+            lambau_dp = LAMBDA_SHALLOW_DOWN
+            lambau_dn = LAMBDA_SHALLOW_DOWN
+            c0 = C0_SHALLOW
+            if MOIST_TRIGGER != 0:
                 cap_max_increment = 10.0
             else:
                 cap_max_increment = 25.0
@@ -211,18 +184,6 @@ def _physical_limits(
 def _initialize_columns(
     plume: Int,
     ocean_fraction: FloatFieldIJ,
-    min_land_deep: Float,
-    min_land_shallow: Float,
-    min_land_mid: Float,
-    min_ocean_deep: Float,
-    min_ocean_shallow: Float,
-    min_ocean_mid: Float,
-    max_land_deep: Float,
-    max_land_shallow: Float,
-    max_land_mid: Float,
-    max_ocean_deep: Float,
-    max_ocean_shallow: Float,
-    max_ocean_mid: Float,
     kbmax: IntFieldIJ,
     kstabm: IntFieldIJPlume,
     ierr2: IntFieldIJ,
@@ -259,18 +220,6 @@ def _initialize_columns(
     Args:
         plume: Plume index in deep, shallow, mid order.
         ocean_fraction: Input ocean fraction.
-        min_land_deep: Deep minimum land evaporation efficiency.
-        min_land_shallow: Shallow minimum land evaporation efficiency.
-        min_land_mid: Mid minimum land evaporation efficiency.
-        min_ocean_deep: Deep minimum ocean evaporation efficiency.
-        min_ocean_shallow: Shallow minimum ocean evaporation efficiency.
-        min_ocean_mid: Mid minimum ocean evaporation efficiency.
-        max_land_deep: Deep maximum land evaporation efficiency.
-        max_land_shallow: Shallow maximum land evaporation efficiency.
-        max_land_mid: Mid maximum land evaporation efficiency.
-        max_ocean_deep: Deep maximum ocean evaporation efficiency.
-        max_ocean_shallow: Shallow maximum ocean evaporation efficiency.
-        max_ocean_mid: Mid maximum ocean evaporation efficiency.
         kbmax: Output zero-based maximum updraft origin level.
         kstabm: Input/output zero-based stable-level indices by plume.
         ierr2: Output secondary error code.
@@ -302,7 +251,22 @@ def _initialize_columns(
         xf_ens: Output ensemble mass fluxes, with ``ENSDIM`` members.
         pr_ens: Output ensemble precipitation values, with ``ENSDIM`` members.
     """
-    from __externals__ import ENSDIM, k_end
+    from __externals__ import (
+        ENSDIM,
+        k_end,
+        MIN_LAND_DEEP,
+        MIN_LAND_SHALLOW,
+        MIN_LAND_MID,
+        MIN_OCEAN_DEEP,
+        MIN_OCEAN_SHALLOW,
+        MIN_OCEAN_MID,
+        MAX_LAND_DEEP,
+        MAX_LAND_SHALLOW,
+        MAX_LAND_MID,
+        MAX_OCEAN_DEEP,
+        MAX_OCEAN_SHALLOW,
+        MAX_OCEAN_MID,
+    )
 
     with computation(FORWARD), interval(0, 1):
         kbmax = 0
@@ -340,31 +304,28 @@ def _initialize_columns(
         # Evaporation efficiency limits (edtmin / edtmax).
         if ocean_fraction > 0.5:
             if plume == 0:
-                edtmin = min_ocean_deep
-                edtmax = max_ocean_deep
+                edtmin = MIN_OCEAN_DEEP
+                edtmax = MAX_OCEAN_DEEP
             elif plume == 1:
-                edtmin = min_ocean_shallow
-                edtmax = max_ocean_shallow
+                edtmin = MIN_OCEAN_SHALLOW
+                edtmax = MAX_OCEAN_SHALLOW
             else:
-                edtmin = min_ocean_mid
-                edtmax = max_ocean_mid
+                edtmin = MIN_OCEAN_MID
+                edtmax = MAX_OCEAN_MID
         else:
             if plume == 0:
-                edtmin = min_land_deep
-                edtmax = max_land_deep
+                edtmin = MIN_LAND_DEEP
+                edtmax = MAX_LAND_DEEP
             elif plume == 1:
-                edtmin = min_land_shallow
-                edtmax = max_land_shallow
+                edtmin = MIN_LAND_SHALLOW
+                edtmax = MAX_LAND_SHALLOW
             else:
-                edtmin = min_land_mid
-                edtmax = max_land_mid
+                edtmin = MIN_LAND_MID
+                edtmax = MAX_LAND_MID
 
 
 def _initialize_profiles(
     plume: Int,
-    entr_deep: Float,
-    entr_shallow: Float,
-    entr_mid: Float,
     height: FloatField,
     z: FloatField,
     xz: FloatField,
@@ -381,9 +342,6 @@ def _initialize_profiles(
 
     Args:
         plume: Plume index in deep, shallow, mid order.
-        entr_deep: Deep entrainment rate [m-1].
-        entr_shallow: Shallow entrainment rate [m-1].
-        entr_mid: Mid entrainment rate [m-1].
         height: Input bottom-to-top environmental height [m].
         z: Output environmental height work profile [m].
         xz: Output modified height work profile [m].
@@ -396,6 +354,8 @@ def _initialize_profiles(
         entrainment: Input/output entrainment profiles by plume [m-1].
         cd: Output detrainment profile [m-1].
     """
+    from __externals__ import ENTR_DP, ENTR_SH, ENTR_MD
+
     with computation(PARALLEL), interval(...):
         z = height
         xz = height
@@ -406,21 +366,18 @@ def _initialize_profiles(
         c1d = 0.0
         evap_bcb = 0.0
         if plume == 0:
-            entrainment[0, 0, 0][plume] = entr_deep
-            cd = entr_deep
+            entrainment[0, 0, 0][plume] = ENTR_DP
+            cd = ENTR_DP
         elif plume == 1:
-            entrainment[0, 0, 0][plume] = entr_shallow
-            cd = entr_shallow
+            entrainment[0, 0, 0][plume] = ENTR_SH
+            cd = ENTR_SH
         else:
-            entrainment[0, 0, 0][plume] = entr_mid
-            cd = entr_mid
+            entrainment[0, 0, 0][plume] = ENTR_MD
+            cd = ENTR_MD
 
 
 def _scale_dependence(
     plume: Int,
-    use_scale_dep: Int,
-    sigma_dx: Float,
-    sigma_exp: Float,
     grid_length: FloatFieldIJ,
     stochastic_multiplier: FloatFieldIJ,
     error_code: IntFieldIJPlume,
@@ -430,23 +387,22 @@ def _scale_dependence(
 
     Args:
         plume: Plume index in deep, shallow, mid order.
-        use_scale_dep: Scale-dependence selector.
-        sigma_dx: Shared sigma reference grid spacing [m].
-        sigma_exp: Shared sigma exponent.
         grid_length: Input grid length [m].
         stochastic_multiplier: Input stochastic scale multiplier.
         error_code: Input/output plume error codes.
         scale_dependence: Input/output scale factors by plume.
     """
+    from __externals__ import SIGMA_DX, SIGMA_EXP, USE_SCALE_DEP
+
     with computation(FORWARD), interval(0, 1):
         scale_dependence[0, 0][plume] = 0.0
-        if use_scale_dep == 0 or plume == 1:
+        if USE_SCALE_DEP == 0 or plume == 1:
             scale_dependence[0, 0][plume] = 1.0
         else:
             if stochastic_multiplier < 0.0:
                 error_code[0, 0][plume] = 1
             if error_code[0, 0][plume] == 0:
-                value = sigma(grid_length, sigma_dx, sigma_exp)
+                value = sigma(grid_length, SIGMA_DX, SIGMA_EXP)
                 if stochastic_multiplier != 1.0:
                     value = value ** (stochastic_multiplier * max(1.0, value))
                 scale_dependence[0, 0][plume] = max(0.001, min(value, 1.0))
@@ -469,7 +425,7 @@ class SchemeParametersAndInitialization(NDSLRuntime):
         self,
         stencil_factory: StencilFactory,
         config: GFConfig,
-        scheme_config: CumulusParameterizationConfig,
+        scheme_config: GF2020CumulusParameterizationConfig,
     ) -> None:
         """Compile initialization stencils.
 
@@ -481,28 +437,69 @@ class SchemeParametersAndInitialization(NDSLRuntime):
         super().__init__(stencil_factory)
         self._config = config
         self._scheme_config = scheme_config
-        self._trigger_excess = stencil_factory.from_dims_halo(func=_trigger_excess, compute_dims=[I_DIM, J_DIM, K_DIM])
+        self._trigger_excess = stencil_factory.from_dims_halo(
+            func=_trigger_excess,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={
+                "USE_EXCESS_DEEP": scheme_config.physics.CUM_USE_EXCESS[0],
+                "USE_EXCESS_SHALLOW": scheme_config.physics.CUM_USE_EXCESS[1],
+                "USE_EXCESS_MID": scheme_config.physics.CUM_USE_EXCESS[2],
+            },
+        )
         self._thermodynamic_forcing = stencil_factory.from_dims_halo(
             func=_thermodynamic_forcing,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
-                "CP": constants.CP,
+                "DTIME": config.DTIME,
                 "SMALLER_QV": scheme_config.internal.SMALLER_QV,
-                "XLV": constants.XLV,
             },
         )
         self._physical_limits = stencil_factory.from_dims_halo(
             func=_physical_limits,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"PGCON": scheme_config.internal.PGCON},
+            externals={
+                "PGCON": scheme_config.internal.PGCON,
+                "MOIST_TRIGGER": scheme_config.triggers.MOIST_TRIGGER,
+                "CAP_DEEP": scheme_config.physics.CUM_CAP_MAXS[0],
+                "CAP_SHALLOW": scheme_config.physics.CUM_CAP_MAXS[1],
+                "CAP_MID": scheme_config.physics.CUM_CAP_MAXS[2],
+                "LAMBDA_DEEP": scheme_config.physics.LAMBAU_DEEP,
+                "LAMBDA_MID": scheme_config.physics.LAMBAU_MID,
+                "LAMBDA_SHALLOW_DOWN": scheme_config.physics.LAMBAU_SHDN,
+                "C0_DEEP": config.C0_DEEP,
+                "C0_SHALLOW": config.C0_SHAL,
+                "C0_MID": config.C0_MID,
+            },
         )
         self._initialize_columns = stencil_factory.from_dims_halo(
             func=_initialize_columns,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"ENSDIM": scheme_config.internal.ENSDIM},
+            externals={
+                "ENSDIM": scheme_config.internal.ENSDIM,
+                "MIN_LAND_DEEP": scheme_config.physics.CUM_MIN_EDT_LAND[0],
+                "MIN_LAND_SHALLOW": scheme_config.physics.CUM_MIN_EDT_LAND[1],
+                "MIN_LAND_MID": scheme_config.physics.CUM_MIN_EDT_LAND[2],
+                "MIN_OCEAN_DEEP": scheme_config.physics.CUM_MIN_EDT_OCEAN[0],
+                "MIN_OCEAN_SHALLOW": scheme_config.physics.CUM_MIN_EDT_OCEAN[1],
+                "MIN_OCEAN_MID": scheme_config.physics.CUM_MIN_EDT_OCEAN[2],
+                "MAX_LAND_DEEP": scheme_config.physics.CUM_MAX_EDT_LAND[0],
+                "MAX_LAND_SHALLOW": scheme_config.physics.CUM_MAX_EDT_LAND[1],
+                "MAX_LAND_MID": scheme_config.physics.CUM_MAX_EDT_LAND[2],
+                "MAX_OCEAN_DEEP": scheme_config.physics.CUM_MAX_EDT_OCEAN[0],
+                "MAX_OCEAN_SHALLOW": scheme_config.physics.CUM_MAX_EDT_OCEAN[1],
+                "MAX_OCEAN_MID": scheme_config.physics.CUM_MAX_EDT_OCEAN[2],
+            },
         )
-        self._initialize_profiles = stencil_factory.from_dims_halo(func=_initialize_profiles, compute_dims=[I_DIM, J_DIM, K_DIM])
-        self._scale_dependence = stencil_factory.from_dims_halo(func=_scale_dependence, compute_dims=[I_DIM, J_DIM, K_DIM])
+        self._initialize_profiles = stencil_factory.from_dims_halo(
+            func=_initialize_profiles,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={"ENTR_DP": config.ENTR_DP, "ENTR_SH": config.ENTR_SH, "ENTR_MD": config.ENTR_MD},
+        )
+        self._scale_dependence = stencil_factory.from_dims_halo(
+            func=_scale_dependence,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={"USE_SCALE_DEP": config.USE_SCALE_DEP, "SIGMA_DX": config.SIGMA_DX, "SIGMA_EXP": config.SIGMA_EXP},
+        )
         self._zero_random = stencil_factory.from_dims_halo(func=_zero_random, compute_dims=[I_DIM, J_DIM, K_DIM])
 
     def __call__(
@@ -660,21 +657,20 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             scale_dependence: Input/output scale factors by plume. Shape: [I, J, PLUME].
             closure_random: Output random perturbation. Shape: [I, J].
         """
-        # GF2020 driver: setup temperature and moisture excess for trigger.
+        # 1. Scheme parameters & initialization.
+
+        # Setup temperature and moisture excess for trigger.
         self._trigger_excess(
             plume,
-            self._scheme_config.physics.CUM_USE_EXCESS[0],
-            self._scheme_config.physics.CUM_USE_EXCESS[1],
-            self._scheme_config.physics.CUM_USE_EXCESS[2],
             ocean_fraction,
             plume_surface_t_excess,
             plume_surface_vapor_excess,
             forcing_temperature_excess,
             forcing_vapor_excess,
         )
-        # GF2020 driver: apply implicit PBL/radiation tendencies to thermodynamic profiles.
+
+        # Apply implicit PBL/radiation tendencies to thermodynamic profiles.
         self._thermodynamic_forcing(
-            self._config.DTIME,
             plume_environment_t,
             plume_environment_vapor,
             grid_forcing_t,
@@ -687,20 +683,10 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             forcing_boundary_layer_vapor,
             forcing_moist_static_energy_tendency,
         )
-        # 1. Scheme parameters & initialization.
+
         # Convection physical limits & triggers.
         self._physical_limits(
             plume,
-            self._scheme_config.triggers.MOIST_TRIGGER,
-            self._scheme_config.physics.CUM_CAP_MAXS[0],
-            self._scheme_config.physics.CUM_CAP_MAXS[1],
-            self._scheme_config.physics.CUM_CAP_MAXS[2],
-            self._scheme_config.physics.LAMBAU_DEEP,
-            self._scheme_config.physics.LAMBAU_MID,
-            self._scheme_config.physics.LAMBAU_SHDN,
-            self._config.C0_DEEP,
-            self._config.C0_SHAL,
-            self._config.C0_MID,
             plume_z_cloud_top_min,
             plume_z_cloud_top_max,
             plume_depth_min,
@@ -713,22 +699,11 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             closure_lambau_dp,
             closure_lambau_dn,
         )
+
         # Array initialization and evaporation efficiency limits.
         self._initialize_columns(
             plume,
             ocean_fraction,
-            self._scheme_config.physics.CUM_MIN_EDT_LAND[0],
-            self._scheme_config.physics.CUM_MIN_EDT_LAND[1],
-            self._scheme_config.physics.CUM_MIN_EDT_LAND[2],
-            self._scheme_config.physics.CUM_MIN_EDT_OCEAN[0],
-            self._scheme_config.physics.CUM_MIN_EDT_OCEAN[1],
-            self._scheme_config.physics.CUM_MIN_EDT_OCEAN[2],
-            self._scheme_config.physics.CUM_MAX_EDT_LAND[0],
-            self._scheme_config.physics.CUM_MAX_EDT_LAND[1],
-            self._scheme_config.physics.CUM_MAX_EDT_LAND[2],
-            self._scheme_config.physics.CUM_MAX_EDT_OCEAN[0],
-            self._scheme_config.physics.CUM_MAX_EDT_OCEAN[1],
-            self._scheme_config.physics.CUM_MAX_EDT_OCEAN[2],
             plume_kbmax,
             stable_level_mid,
             plume_ierr2,
@@ -760,12 +735,10 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             closure_xf_ens,
             closure_pr_ens,
         )
+
         # Initial entrainment/detrainment profiles.
         self._initialize_profiles(
             plume,
-            self._config.ENTR_DP,
-            self._config.ENTR_SH,
-            self._config.ENTR_MD,
             plume_environment_height,
             environment_z,
             modified_environment_xz,
@@ -778,12 +751,10 @@ class SchemeParametersAndInitialization(NDSLRuntime):
             entrainment,
             transport_cd,
         )
+
         # Scale dependence factor (sig).
         self._scale_dependence(
             plume,
-            self._config.USE_SCALE_DEP,
-            self._config.SIGMA_DX,
-            self._config.SIGMA_EXP,
             grid_length,
             stochastic_multiplier,
             error_code,

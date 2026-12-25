@@ -6,7 +6,7 @@ from ndsl.dsl.gt4py import BACKWARD, FORWARD, PARALLEL, K, computation, interval
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.core.shared import mass_flux_peak
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 
@@ -133,8 +133,6 @@ def _downdraft_origin(
 
 def _downdraft_pdf_parameters(
     plume: Int,
-    height_land: Float,
-    height_ocean: Float,
     error: IntFieldIJPlume,
     downdraft_origin: IntFieldIJPlume,
     surface_pressure: FloatFieldIJ,
@@ -159,7 +157,21 @@ def _downdraft_pdf_parameters(
         beta: Output second beta-PDF parameter.
         valid: Output mask for columns entering the PDF call.
     """
+
+    from __externals__ import CUM_HEI_DOWN_LAND_DP, CUM_HEI_DOWN_LAND_MD, CUM_HEI_DOWN_LAND_SH, CUM_HEI_DOWN_OCEAN_DP, CUM_HEI_DOWN_OCEAN_MD, CUM_HEI_DOWN_OCEAN_SH
+
     with computation(FORWARD), interval(0, 1):
+        height_land = 0.0
+        height_ocean = 0.0
+        if plume == constants.DEEP:
+            height_land = CUM_HEI_DOWN_LAND_DP
+            height_ocean = CUM_HEI_DOWN_OCEAN_DP
+        elif plume == constants.SHALLOW:
+            height_land = CUM_HEI_DOWN_LAND_SH
+            height_ocean = CUM_HEI_DOWN_OCEAN_SH
+        elif plume == constants.MID:
+            height_land = CUM_HEI_DOWN_LAND_MD
+            height_ocean = CUM_HEI_DOWN_OCEAN_MD
         alpha = 1.0
         beta = 1.0
         valid = 0
@@ -634,7 +646,7 @@ class DowndraftPlumeModel(NDSLRuntime):
         self,
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
-        scheme_config: CumulusParameterizationConfig,
+        scheme_config: GF2020CumulusParameterizationConfig,
     ) -> None:
         """Construct downdraft stencils and scratch.
 
@@ -644,9 +656,6 @@ class DowndraftPlumeModel(NDSLRuntime):
             scheme_config: GF2020 scheme controls.
         """
         super().__init__(stencil_factory)
-
-        # make config visible at runtime
-        self._config = scheme_config
 
         # initialize locals
         self._locals = DowndraftLocals.make_locals(quantity_factory)
@@ -660,6 +669,14 @@ class DowndraftPlumeModel(NDSLRuntime):
         self._pdf_parameters = stencil_factory.from_dims_halo(
             func=_downdraft_pdf_parameters,
             compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={
+                "CUM_HEI_DOWN_LAND_DP": Float(scheme_config.physics.CUM_HEI_DOWN_LAND[0]),
+                "CUM_HEI_DOWN_LAND_MD": Float(scheme_config.physics.CUM_HEI_DOWN_LAND[2]),
+                "CUM_HEI_DOWN_LAND_SH": Float(scheme_config.physics.CUM_HEI_DOWN_LAND[1]),
+                "CUM_HEI_DOWN_OCEAN_DP": Float(scheme_config.physics.CUM_HEI_DOWN_OCEAN[0]),
+                "CUM_HEI_DOWN_OCEAN_MD": Float(scheme_config.physics.CUM_HEI_DOWN_OCEAN[2]),
+                "CUM_HEI_DOWN_OCEAN_SH": Float(scheme_config.physics.CUM_HEI_DOWN_OCEAN[1]),
+            },
         )
 
         self._pdf = stencil_factory.from_dims_halo(
@@ -843,19 +860,8 @@ class DowndraftPlumeModel(NDSLRuntime):
         )
 
         # 5.2 Downdraft mass flux and lateral exchange profiles.
-        if plume == constants.DEEP:
-            height_land = self._config.physics.CUM_HEI_DOWN_LAND[0]
-            height_ocean = self._config.physics.CUM_HEI_DOWN_OCEAN[0]
-        elif plume == constants.SHALLOW:
-            height_land = self._config.physics.CUM_HEI_DOWN_LAND[1]
-            height_ocean = self._config.physics.CUM_HEI_DOWN_OCEAN[1]
-        else:
-            height_land = self._config.physics.CUM_HEI_DOWN_LAND[2]
-            height_ocean = self._config.physics.CUM_HEI_DOWN_OCEAN[2]
         self._pdf_parameters(
             plume,
-            height_land,
-            height_ocean,
             error,
             downdraft_origin,
             surface_pressure,

@@ -11,7 +11,6 @@ from pyMoist.shared.cloud_processes import ice_fraction
 
 def initialize_updraft_moisture(
     plume: Int,
-    layer_depth: Float,
     error_code: IntFieldIJPlume,
     origin_level: IntFieldIJPlume,
     start_level: IntFieldIJ,
@@ -36,7 +35,6 @@ def initialize_updraft_moisture(
 
     Args:
         plume: Plume index.
-        layer_depth: Boundary-condition averaging depth [hPa].
         error_code: Input error code by column and plume.
         origin_level: Input zero-based source level by plume.
         start_level: Input zero-based initial cloud level.
@@ -57,9 +55,14 @@ def initialize_updraft_moisture(
         condensate_integral: Output height-integrated condensate.
         condensate_integral_h: Output secondary condensate integral.
     """
-    from __externals__ import BC_METH, LIGHT, USE_LINEAR_SUBCL_MF, XLV, k_end
+    from __externals__ import AVE_LAYER_DP, AVE_LAYER_MD, AVE_LAYER_SH, BC_METH, LIGHT, USE_LINEAR_SUBCL_MF, XLV, k_end
 
     with computation(FORWARD), interval(0, 1):
+        layer_depth = AVE_LAYER_DP
+        if plume == constants.SHALLOW:
+            layer_depth = AVE_LAYER_SH
+        elif plume == constants.MID:
+            layer_depth = AVE_LAYER_MD
         integrated_precipitation[0, 0][plume] = 0.0
         condensate_integral = 0.0
         condensate_integral_h = 0.0
@@ -107,9 +110,6 @@ def initialize_updraft_moisture(
 
 def integrate_updraft_moisture(
     plume: Int,
-    conversion_rate: Float,
-    critical_land: Float,
-    critical_ocean: Float,
     error_code: IntFieldIJPlume,
     start_level: IntFieldIJ,
     cloud_top: IntFieldIJPlume,
@@ -140,9 +140,6 @@ def integrate_updraft_moisture(
 
     Args:
         plume: Plume index.
-        conversion_rate: Plume autoconversion coefficient [m-1].
-        critical_land: Land autoconversion threshold [kg kg-1].
-        critical_ocean: Ocean autoconversion threshold [kg kg-1].
         error_code: Input error codes by plume.
         start_level: Input zero-based initial cloud level.
         cloud_top: Input zero-based cloud top by plume.
@@ -169,9 +166,41 @@ def integrate_updraft_moisture(
         integrated_precipitation: Input/output integrated precipitation by plume.
         condensate_integral: Input/output height-integrated condensate.
     """
-    from __externals__ import AUTOCONV, C0_ICE_EFF, CP, FRAC_MODIS, GRAV, ICE_POLYNOMIAL, LIGHT, XLV
+    from __externals__ import (
+        AUTOCONV,
+        C0_DEEP,
+        C0_ICE_EFF,
+        C0_MID,
+        C0_SHAL,
+        CP,
+        FRAC_MODIS,
+        GRAV,
+        ICE_POLYNOMIAL,
+        LIGHT,
+        QRC_CRIT,
+        QRC_CRIT_LND_DP,
+        QRC_CRIT_LND_MD,
+        QRC_CRIT_OCN_DP,
+        QRC_CRIT_OCN_MD,
+        XLV,
+    )
 
     with computation(FORWARD), interval(1, None):
+        conversion_rate = 0.0
+        critical_land = 0.0
+        critical_ocean = 0.0
+        if plume == constants.DEEP:
+            conversion_rate = C0_DEEP
+            critical_land = QRC_CRIT_LND_DP
+            critical_ocean = QRC_CRIT_OCN_DP
+        elif plume == constants.SHALLOW:
+            conversion_rate = C0_SHAL
+            critical_land = QRC_CRIT
+            critical_ocean = QRC_CRIT
+        elif plume == constants.MID:
+            conversion_rate = C0_MID
+            critical_land = QRC_CRIT_LND_MD
+            critical_ocean = QRC_CRIT_OCN_MD
         if error_code[0, 0][plume] == 0 and K > start_level and K <= cloud_top[0, 0][plume] + 1:
             dz = cloud_height - cloud_height[0, 0, -1]
             saturation = saturation_vapor + (1.0 / XLV) * (gamma / (1.0 + gamma)) * buoyancy

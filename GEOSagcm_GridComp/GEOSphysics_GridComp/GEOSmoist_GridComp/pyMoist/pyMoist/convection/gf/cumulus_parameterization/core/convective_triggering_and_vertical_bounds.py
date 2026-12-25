@@ -8,7 +8,7 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.core.shared import get_cloud_bc, source_moist_static_energy
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldPlume, IntFieldIJPlume
 
@@ -248,7 +248,6 @@ def _get_lcl(temperature: Float, pressure: Float, vapor: Float) -> tuple[Float, 
 
 def _lifting_condensation_level(
     plume: Int,
-    layer_depth: Float,
     error_code: IntFieldIJPlume,
     origin_level: IntFieldIJPlume,
     pbl_level: IntFieldIJ,
@@ -267,7 +266,6 @@ def _lifting_condensation_level(
 
     Args:
         plume: Plume index.
-        layer_depth: Source-layer averaging depth [hPa].
         error_code: Input/output per-plume error codes.
         origin_level: Input zero-based source levels by plume.
         pbl_level: Input zero-based boundary-layer level.
@@ -282,12 +280,17 @@ def _lifting_condensation_level(
         temperature_excess: Input source-parcel temperature excess [K].
         lcl_level: Output zero-based LCL by plume.
     """
-    from __externals__ import BC_METH, k_end
+    from __externals__ import AVE_LAYER_DP, AVE_LAYER_MD, AVE_LAYER_SH, BC_METH, k_end
 
     with computation(FORWARD), interval(0, 1):
         use_lcl = False
 
     with computation(FORWARD), interval(0, 1):
+        layer_depth = AVE_LAYER_DP
+        if plume == constants.SHALLOW:
+            layer_depth = AVE_LAYER_SH
+        elif plume == constants.MID:
+            layer_depth = AVE_LAYER_MD
         origin = origin_level[0, 0][plume]
         lcl_level[0, 0][plume] = origin
         if error_code[0, 0][plume] == 0:
@@ -363,7 +366,7 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        scheme_config: CumulusParameterizationConfig,
+        scheme_config: GF2020CumulusParameterizationConfig,
     ) -> None:
         """Allocate scratch and construct triggering stencils.
 
@@ -392,7 +395,14 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
         )
         self._apply_entrainment_multiplier = stencil_factory.from_dims_halo(func=_apply_entrainment_multiplier, compute_dims=[I_DIM, J_DIM, K_DIM])
         self._lifting_condensation_level = stencil_factory.from_dims_halo(
-            func=_lifting_condensation_level, compute_dims=[I_DIM, J_DIM, K_DIM], externals={"BC_METH": config.BC_METH}
+            func=_lifting_condensation_level,
+            compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={
+                "AVE_LAYER_DP": Float(config.AVE_LAYER_DP),
+                "AVE_LAYER_MD": Float(config.AVE_LAYER_MD),
+                "AVE_LAYER_SH": Float(config.AVE_LAYER_SH),
+                "BC_METH": config.BC_METH,
+            },
         )
         self._dynamic_temperature_trigger = stencil_factory.from_dims_halo(
             func=_dynamic_temperature_trigger,
@@ -402,7 +412,14 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
         self._source_moist_static_energy = stencil_factory.from_dims_halo(
             func=source_moist_static_energy,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"BC_METH": config.BC_METH, "CP": constants.CP, "XLV": constants.XLV},
+            externals={
+                "AVE_LAYER_DP": Float(config.AVE_LAYER_DP),
+                "AVE_LAYER_MD": Float(config.AVE_LAYER_MD),
+                "AVE_LAYER_SH": Float(config.AVE_LAYER_SH),
+                "BC_METH": config.BC_METH,
+                "CP": constants.CP,
+                "XLV": constants.XLV,
+            },
         )
 
     def __call__(
@@ -492,12 +509,6 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
             closure_hkb: Output current source-parcel moist static energy [J kg-1]. Shape: [I, J].
             closure_hkbo: Output forced source-parcel moist static energy [J kg-1]. Shape: [I, J].
         """
-        layer_depth = self._config.AVE_LAYER_DP
-        if plume == constants.SHALLOW:
-            layer_depth = self._config.AVE_LAYER_SH
-        elif plume == constants.MID:
-            layer_depth = self._config.AVE_LAYER_MD
-
         # 3. Convective triggering & vertical bounds.
         # Determine source layer, detrainment level, and maximum-energy origin.
         self._find_source_levels(
@@ -550,7 +561,6 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
         # 3.2 Determine lifting condensation level (LCL).
         self._lifting_condensation_level(
             plume,
-            layer_depth,
             error_code,
             updraft_origin_level,
             pbl_level,
@@ -580,7 +590,6 @@ class ConvectiveTriggeringAndVerticalBounds(NDSLRuntime):
         # 3.4 Initial moist static energy of source parcels.
         self._source_moist_static_energy(
             plume,
-            layer_depth,
             error_code,
             updraft_origin_level,
             ocean_fraction,

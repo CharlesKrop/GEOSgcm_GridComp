@@ -11,10 +11,9 @@ from ndsl.stencils.basic_operations_2d import copy_2d, set_value_2d
 from pyMoist.constants import MAPL_CP, MAPL_GRAV, MAPL_P00, MAPL_RGAS, MAPL_VIREPS
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals, CumulusParameterizationTracerLocals
 from pyMoist.convection_tracers import FloatField_ConvectionTracers
-
 
 FloatFieldIJPlume = Field[IJ, (Float, constants.NUMBER_OF_PLUMES)]
 IntFieldIJPlume = Field[IJ, (Int, constants.NUMBER_OF_PLUMES)]
@@ -631,7 +630,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        scheme_config: CumulusParameterizationConfig,
+        scheme_config: GF2020CumulusParameterizationConfig,
     ) -> None:
         """Allocate scratch and construct pre-plume stencils.
 
@@ -646,7 +645,6 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         self._config = config
         self._scheme_config = scheme_config
         self._single_column = stencil_factory.grid_indexing.get_shape([I_DIM, J_DIM]) == (1, 1)
-        self.single_column_stop = False
 
         # Construct stencils.
         self._surface_inputs = stencil_factory.from_dims_halo(
@@ -807,6 +805,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         closure_timescale_deep: Quantity,
         closure_timescale_mid: Quantity,
         surface_t_2m: Quantity,
+        t_2m_max: Float,
         boundary_layer_boundary_layer_level_for_uw_shallow_conv: Quantity | None,
         surface_sensible_heat_flux: Quantity | None,
         atmos_scalar_diffusivity_interface: Quantity | None,
@@ -909,6 +908,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             closure_timescale_deep: Output closure timescale deep [s]; axes: i, j.
             closure_timescale_mid: Output closure timescale mid [s]; axes: i, j.
             surface_t_2m: Input surface t 2m [K]; axes: i, j.
+            t_2m_max: Maximum two-meter temperature over the domain [K].
             boundary_layer_boundary_layer_level_for_uw_shallow_conv: Input boundary layer boundary layer level
                 for uw shallow conv [1]; axes: i, j.
             surface_sensible_heat_flux: Input surface sensible heat flux [W m-2]; axes: i, j.
@@ -1126,15 +1126,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
 
         # SCM exit check: leave the initialized outputs in place if two-meter
         # temperature is unavailable for a single-column domain.
-        t_2m_max = Float(surface_t_2m.view[:].max().item())
-        self.single_column_stop = False
-        if self._single_column and t_2m_max < 1.0e-6:
-            # stop and return to the caller, no further cumulus parameterization processing will occur
-            self.single_column_stop = True
-        else:
-            # continue as usual
-            self.single_column_stop = False
-
+        if not (self._single_column and t_2m_max < 1.0e-6):
             # GEOS to GF data mapping
 
             # Map 2D surface inputs and the PBL index. Use the lowest-layer

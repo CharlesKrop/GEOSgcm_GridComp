@@ -8,7 +8,7 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.core.scheme_parameters_and_initialization import FloatFieldIJEnsemble
 from pyMoist.convection.gf.cumulus_parameterization.core.shared import cup_env, cup_env_clev, get_cloud_bc
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
@@ -428,7 +428,6 @@ def _update_environment(
 
 def _modified_cloud_source(
     plume: Int,
-    layer_depth: Float,
     error: IntFieldIJPlume,
     updraft_origin: IntFieldIJPlume,
     ocean_fraction: FloatFieldIJ,
@@ -452,9 +451,14 @@ def _modified_cloud_source(
         forced_source_energy: Input forced source energy [J kg-1].
         modified_source_energy: Input/output modified source energy [J kg-1].
     """
-    from __externals__ import BC_METH, k_end
+    from __externals__ import AVE_LAYER_DP, AVE_LAYER_MD, BC_METH, k_end
 
     with computation(FORWARD), interval(0, 1):
+        if plume == constants.DEEP:
+            layer_depth = AVE_LAYER_DP
+        else:
+            layer_depth = AVE_LAYER_MD
+
         if error[0, 0][plume] == 0:
             average = get_cloud_bc(
                 tendency_energy,
@@ -637,7 +641,6 @@ def _precipitation_ensemble(
 
 def _deep_and_mid_closure(
     plume: Int,
-    choice: Int,
     error: IntFieldIJPlume,
     updraft_origin: IntFieldIJPlume,
     cloud_base: IntFieldIJPlume,
@@ -691,9 +694,14 @@ def _deep_and_mid_closure(
         moisture_convergence: Input/output moisture convergence.
         diurnal_adjustment: Output diurnal mass-flux adjustment.
     """
-    from __externals__ import DEEP, DICYCLE, DTIME, GRAV
+    from __externals__ import CLOSURE_CONGESTUS, CLOSURE_DEEP, DEEP, DICYCLE, DTIME, GRAV
 
     with computation(FORWARD), interval(0, 1):
+        if plume == constants.DEEP:
+            choice = CLOSURE_DEEP
+        else:
+            choice = CLOSURE_CONGESTUS
+
         member = 0
         while member < 16:
             if plume == DEEP:
@@ -818,7 +826,7 @@ def _effective_precipitation(
 class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
     """Section 7 environmental feedbacks and cloud closure."""
 
-    def __init__(self, stencil_factory: StencilFactory, quantity_factory: QuantityFactory, config: GFConfig, scheme_config: CumulusParameterizationConfig) -> None:
+    def __init__(self, stencil_factory: StencilFactory, quantity_factory: QuantityFactory, config: GFConfig, scheme_config: GF2020CumulusParameterizationConfig) -> None:
         """Allocate scratch and compile the implemented feedback stencils.
 
         Args:
@@ -852,7 +860,11 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
         self._modified_cloud_source = stencil_factory.from_dims_halo(
             func=_modified_cloud_source,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"BC_METH": config.BC_METH},
+            externals={
+                "AVE_LAYER_DP": config.AVE_LAYER_DP,
+                "AVE_LAYER_MD": config.AVE_LAYER_MD,
+                "BC_METH": config.BC_METH,
+            },
         )
         thermodynamics = {"CP": constants.CP, "GRAV": MAPL_GRAV, "XLV": constants.XLV, "MAX_QSAT": constants.MAX_QSAT}
         self._cup_env = stencil_factory.from_dims_halo(
@@ -882,7 +894,14 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
         self._deep_and_mid_closure = stencil_factory.from_dims_halo(
             func=_deep_and_mid_closure,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"DEEP": constants.DEEP, "DICYCLE": config.DICYCLE, "DTIME": config.DTIME, "GRAV": MAPL_GRAV},
+            externals={
+                "CLOSURE_CONGESTUS": config.CLOSURE_CONGESTUS,
+                "CLOSURE_DEEP": config.CLOSURE_DEEP,
+                "DEEP": constants.DEEP,
+                "DICYCLE": config.DICYCLE,
+                "DTIME": config.DTIME,
+                "GRAV": MAPL_GRAV,
+            },
         )
         self._effective_precipitation = stencil_factory.from_dims_halo(
             func=_effective_precipitation,
@@ -1253,16 +1272,9 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
             diurnal_adjustment: Output diurnal mass-flux adjustment.
             effective_rain: Input/output normalized effective precipitation.
         """
-        if plume == constants.DEEP:
-            layer_depth = self._config.AVE_LAYER_DP
-            choice = self._config.CLOSURE_DEEP
-        else:
-            layer_depth = self._config.AVE_LAYER_MD
-            choice = self._config.CLOSURE_CONGESTUS
 
         self._modified_cloud_source(
             plume,
-            layer_depth,
             error,
             updraft_origin,
             ocean_fraction,
@@ -1353,7 +1365,6 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
         )
         self._deep_and_mid_closure(
             plume,
-            choice,
             error,
             updraft_origin,
             cloud_base,

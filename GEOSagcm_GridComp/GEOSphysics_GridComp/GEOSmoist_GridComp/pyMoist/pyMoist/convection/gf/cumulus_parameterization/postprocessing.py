@@ -7,14 +7,13 @@ from ndsl.stencils.basic_operations_2d import copy_2d
 
 from pyMoist.constants import MAPL_UNDEF
 from pyMoist.convection.gf.config import GFConfig
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals, CumulusParameterizationTracerLocals
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 from pyMoist.convection_tracers import FloatField_ConvectionTracers
 from pyMoist.saturation_tables import get_saturation_vapor_pressure_table
 from pyMoist.saturation_tables.constants import ESFAC, TABLESIZE
 from pyMoist.saturation_tables.saturation_specific_humidity_functions import mapl_saturation_specific_humidity_liquid_surface
-
 
 MAPLLiquidSaturationTable = GlobalTable[(Float64, (int(TABLESIZE)))]
 
@@ -396,7 +395,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        scheme_config: CumulusParameterizationConfig,
+        scheme_config: GF2020CumulusParameterizationConfig,
     ) -> None:
         """Construct post-plume aggregation and feedback stencils.
 

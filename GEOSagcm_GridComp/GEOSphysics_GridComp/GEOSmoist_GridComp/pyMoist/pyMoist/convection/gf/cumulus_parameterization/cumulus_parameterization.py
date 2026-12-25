@@ -7,7 +7,7 @@ from ndsl.quantity.data_dimensions_field import DataDimensionsField
 
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig, check_config
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig, check_config
 from pyMoist.convection.gf.cumulus_parameterization.core import CumulusParameterizationCore
 from pyMoist.convection.gf.cumulus_parameterization.locals import PLUME_DIM, CumulusParameterizationLocals, CumulusParameterizationTracerLocals
 from pyMoist.convection.gf.cumulus_parameterization.postprocessing import CumulusParameterizationPostprocessing
@@ -23,14 +23,13 @@ from pyMoist.convection_tracers import (
     FloatFieldIJ_ConvectionTracers,
 )
 
-
 if TYPE_CHECKING:
     from pyMoist.state import PhysicsState
 else:
     PhysicsState = State
 
 
-class CumulusParameterization(NDSLRuntime):
+class GF2020CumulusParameterization(NDSLRuntime):
     """Coordinate pre-plume preparation, the plume loop, and feedback."""
 
     def __init__(
@@ -39,7 +38,7 @@ class CumulusParameterization(NDSLRuntime):
         quantity_factory: QuantityFactory,
         config: GFConfig,
         use_gcc_washout: Quantity,
-        cumulus_parameterization_config: CumulusParameterizationConfig | None = None,
+        cumulus_parameterization_config: GF2020CumulusParameterizationConfig | None = None,
     ) -> None:
         """Initialize the GF2020 phases and their shared workspaces.
 
@@ -54,7 +53,7 @@ class CumulusParameterization(NDSLRuntime):
         super().__init__(stencil_factory)
 
         if cumulus_parameterization_config is None:
-            cumulus_parameterization_config = CumulusParameterizationConfig()
+            cumulus_parameterization_config = GF2020CumulusParameterizationConfig()
         check_config(cumulus_parameterization_config, config)
 
         number_of_tracers = int(config.NUMBER_OF_TRACERS)
@@ -133,6 +132,9 @@ class CumulusParameterization(NDSLRuntime):
             convection_tracers: Host chemistry tracers, required for nonzero
                 tracer transport and matching the configured species count.
         """
+        t_2m_max = Float(state.surface.t_2m.view[:].max().item())
+        single_column_stop = self._preprocessing._single_column and t_2m_max < 1.0e-6
+
         # prepare for the GF cumulus parameterization core
         # compute neessary state derived inputs, prefill GF workspace with initial values
         self._preprocessing(
@@ -180,6 +182,7 @@ class CumulusParameterization(NDSLRuntime):
             closure_timescale_deep=state.convection_state.gf_state.closure.timescale_deep,
             closure_timescale_mid=state.convection_state.gf_state.closure.timescale_mid,
             surface_t_2m=state.surface.t_2m,
+            t_2m_max=t_2m_max,
             boundary_layer_boundary_layer_level_for_uw_shallow_conv=state.boundary_layer.boundary_layer_level_for_uw_shallow_conv,
             surface_sensible_heat_flux=state.surface.sensible_heat_flux,
             atmos_scalar_diffusivity_interface=state.atmos.scalar_diffusivity_interface,
@@ -232,7 +235,7 @@ class CumulusParameterization(NDSLRuntime):
         )
 
         # prevent further calculations if GF has been called too early in SCM mode
-        if not self._preprocessing.single_column_stop:
+        if not single_column_stop:
             self._core(
                 ocean_fraction=self._locals.ocean_fraction,
                 plume_surface_t_excess=self._locals.plume_surface.t_excess,

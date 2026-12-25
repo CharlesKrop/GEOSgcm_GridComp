@@ -6,7 +6,7 @@ from ndsl.dsl.typing import FloatField, FloatFieldIJ, Int, IntFieldIJ
 from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, IntFieldIJPlume
 
 
@@ -276,7 +276,7 @@ def _boundary_layer_work(
 class ClosureAndCloudWorkFunction(NDSLRuntime):
     """Run supported section 6 cloud-work and closure calculations."""
 
-    def __init__(self, stencil_factory: StencilFactory, config: GFConfig, scheme_config: CumulusParameterizationConfig) -> None:
+    def __init__(self, stencil_factory: StencilFactory, config: GFConfig, scheme_config: GF2020CumulusParameterizationConfig) -> None:
         """Construct section 6 stencils.
 
         Args:

@@ -8,7 +8,7 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntField, IntF
 from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.core.shared import get_cloud_bc, mass_flux_peak, source_moist_static_energy
 from pyMoist.convection.gf.cumulus_parameterization.core.updraft_moisture import (
     finalize_updraft_moisture,
@@ -43,7 +43,6 @@ class UpdraftLocals(LocalState):
 
 def _updraft_entrainment_and_detrainment(
     plume: Int,
-    plume_entrainment: Float,
     error_code: IntFieldIJPlume,
     lcl_level: IntFieldIJPlume,
     forced_vapor_cloud: FloatField,
@@ -59,7 +58,6 @@ def _updraft_entrainment_and_detrainment(
 
     Args:
         plume: Plume index in deep, shallow, mid order.
-        plume_entrainment: Unmodified plume entrainment coefficient [m-1].
         error_code: Input error code by column and plume.
         lcl_level: Input zero-based LCL index by column and plume.
         forced_vapor_cloud: Input forced cloud-level vapor mixing ratio [kg kg-1].
@@ -68,9 +66,16 @@ def _updraft_entrainment_and_detrainment(
         entrainment: Input/output entrainment rate by plume [m-1].
         detrainment: Input/output detrainment rate [m-1]; unchanged in error columns.
     """
-    from __externals__ import MIN_ENTR_RATE, SMALLER_QV, ZERO_DIFF_ENTR
+    from __externals__ import ENTR_DP, ENTR_MD, ENTR_SH, MIN_ENTR_RATE, SMALLER_QV, ZERO_DIFF_ENTR
 
     with computation(PARALLEL), interval(...):
+        plume_entrainment = 0.0
+        if plume == constants.DEEP:
+            plume_entrainment = ENTR_DP
+        elif plume == constants.SHALLOW:
+            plume_entrainment = ENTR_SH
+        elif plume == constants.MID:
+            plume_entrainment = ENTR_MD
         if error_code[0, 0][plume] == 0:
             relative_humidity = min(forced_vapor_cloud / max(forced_saturation_vapor_cloud, SMALLER_QV), 1.0)
             if ZERO_DIFF_ENTR == 1:
@@ -99,7 +104,6 @@ def _updraft_entrainment_and_detrainment(
 
 def _cloud_limits(
     plume: Int,
-    layer_depth: Float,
     error_code: IntFieldIJPlume,
     origin_level: IntFieldIJPlume,
     lcl_level: IntFieldIJPlume,
@@ -135,7 +139,6 @@ def _cloud_limits(
 
     Args:
         plume: Plume index.
-        layer_depth: Source-layer averaging depth [hPa].
         error_code: Input/output column error codes by plume.
         origin_level: Input/output zero-based source level by plume.
         lcl_level: Input zero-based LCL by plume.
@@ -163,9 +166,14 @@ def _cloud_limits(
         negative_buoyancy_depth: Output negative-buoyancy layer depth [hPa].
         base_relative_humidity: Output height-weighted humidity for the moisture trigger.
     """
-    from __externals__ import BC_METH, CP, MOIST_TRIGGER, OVERSHOOT, XLV, k_end
+    from __externals__ import AVE_LAYER_DP, AVE_LAYER_MD, AVE_LAYER_SH, BC_METH, CP, MOIST_TRIGGER, OVERSHOOT, XLV, k_end
 
     with computation(FORWARD), interval(0, 1):
+        layer_depth = AVE_LAYER_DP
+        if plume == constants.SHALLOW:
+            layer_depth = AVE_LAYER_SH
+        elif plume == constants.MID:
+            layer_depth = AVE_LAYER_MD
         start_level = lcl_level[0, 0][plume]
         cloud_base[0, 0][plume] = max_origin_level + 3
         cloud_top[0, 0][plume] = k_end - 2
@@ -259,7 +267,6 @@ def _cloud_limits(
 
 def _downdraft_profile(
     plume: Int,
-    plume_entrainment: Float,
     error_code: IntFieldIJPlume,
     scale_dependence: FloatFieldIJPlume,
     downdraft_rate: FloatField,
@@ -270,16 +277,22 @@ def _downdraft_profile(
 
     Args:
         plume: Plume index.
-        plume_entrainment: Original plume entrainment coefficient [m-1].
         error_code: Input error code by plume.
         scale_dependence: Input scale factor by plume.
         downdraft_rate: Input/output downdraft entrainment [m-1].
         downdraft_detrainment: Input/output downdraft detrainment [m-1].
         downdraft_scale: Output downdraft scale factor.
     """
-    from __externals__ import DOWNDRAFT, ZERO_DIFF_ENTR
+    from __externals__ import DOWNDRAFT, ENTR_DP, ENTR_MD, ENTR_SH, ZERO_DIFF_ENTR
 
     with computation(PARALLEL), interval(...):
+        plume_entrainment = 0.0
+        if plume == constants.DEEP:
+            plume_entrainment = ENTR_DP
+        elif plume == constants.SHALLOW:
+            plume_entrainment = ENTR_SH
+        elif plume == constants.MID:
+            plume_entrainment = ENTR_MD
         if ZERO_DIFF_ENTR == 1:
             downdraft_rate = plume_entrainment
             downdraft_detrainment = plume_entrainment
@@ -464,8 +477,6 @@ def _physical_bounds(
 
 def _mass_flux_parameters(
     plume: Int,
-    height_land: Float,
-    height_ocean: Float,
     error_code: IntFieldIJPlume,
     origin_level: IntFieldIJPlume,
     cloud_base: IntFieldIJPlume,
@@ -483,8 +494,6 @@ def _mass_flux_parameters(
 
     Args:
         plume: Plume index.
-        height_land: PDF height parameter over land.
-        height_ocean: PDF height parameter over ocean.
         error_code: Input error code by plume.
         origin_level: Input zero-based source level by plume.
         cloud_base: Input zero-based cloud base by plume.
@@ -498,9 +507,28 @@ def _mass_flux_parameters(
         beta: Output second beta-PDF parameter.
         was_valid: Output incoming valid-column mask.
     """
-    from __externals__ import BETA_SH
+    from __externals__ import (
+        BETA_SH,
+        CUM_HEI_UPDF_LAND_DP,
+        CUM_HEI_UPDF_LAND_MD,
+        CUM_HEI_UPDF_LAND_SH,
+        CUM_HEI_UPDF_OCEAN_DP,
+        CUM_HEI_UPDF_OCEAN_MD,
+        CUM_HEI_UPDF_OCEAN_SH,
+    )
 
     with computation(FORWARD), interval(0, 1):
+        height_land = 0.0
+        height_ocean = 0.0
+        if plume == constants.DEEP:
+            height_land = CUM_HEI_UPDF_LAND_DP
+            height_ocean = CUM_HEI_UPDF_OCEAN_DP
+        elif plume == constants.SHALLOW:
+            height_land = CUM_HEI_UPDF_LAND_SH
+            height_ocean = CUM_HEI_UPDF_OCEAN_SH
+        elif plume == constants.MID:
+            height_land = CUM_HEI_UPDF_LAND_MD
+            height_ocean = CUM_HEI_UPDF_OCEAN_MD
         was_valid = 0
         alpha = 1.0
         beta = 1.0
@@ -847,7 +875,6 @@ def _lateral_mass_flux(
 
 def _first_guess_thermodynamics(
     plume: Int,
-    layer_depth: Float,
     error_code: IntFieldIJPlume,
     origin_level: IntFieldIJPlume,
     start_level: IntFieldIJ,
@@ -873,7 +900,6 @@ def _first_guess_thermodynamics(
 
     Args:
         plume: Plume index.
-        layer_depth: Source-layer averaging depth [hPa].
         error_code: Input error code by plume.
         origin_level: Input zero-based source level by plume.
         start_level: Input zero-based original LCL.
@@ -895,9 +921,14 @@ def _first_guess_thermodynamics(
         updraft_u: Output initial updraft zonal wind [m s-1].
         updraft_v: Output initial updraft meridional wind [m s-1].
     """
-    from __externals__ import BC_METH, k_end
+    from __externals__ import AVE_LAYER_DP, AVE_LAYER_MD, AVE_LAYER_SH, BC_METH, k_end
 
     with computation(FORWARD), interval(0, 1):
+        layer_depth = AVE_LAYER_DP
+        if plume == constants.SHALLOW:
+            layer_depth = AVE_LAYER_SH
+        elif plume == constants.MID:
+            layer_depth = AVE_LAYER_MD
         energy = 0.0
         forced_cloud_energy = 0.0
         updraft_u = 0.0
@@ -910,6 +941,11 @@ def _first_guess_thermodynamics(
             updraft_v = get_cloud_bc(cloud_v, pressure, forced_energy, source, ocean_fraction, BC_METH, layer_depth, k_end, 0.0, False)
 
     with computation(FORWARD), interval(1, None):
+        layer_depth = AVE_LAYER_DP
+        if plume == constants.SHALLOW:
+            layer_depth = AVE_LAYER_SH
+        elif plume == constants.MID:
+            layer_depth = AVE_LAYER_MD
         energy = 0.0
         forced_cloud_energy = 0.0
         updraft_u = 0.0
@@ -994,7 +1030,6 @@ def _store_updraft_profiles(
 
 def _updraft_microphysics_detrainment(
     plume: Int,
-    detrainment_coefficient: Float,
     error_code: IntFieldIJPlume,
     cloud_base: IntFieldIJPlume,
     cloud_top: IntFieldIJPlume,
@@ -1004,13 +1039,21 @@ def _updraft_microphysics_detrainment(
 
     Args:
         plume: Plume index.
-        detrainment_coefficient: Plume-specific detrainment coefficient [m-1].
         error_code: Input error code by column and plume.
         cloud_base: Input zero-based cloud base by column and plume.
         cloud_top: Input zero-based cloud top by column and plume.
         c1d: Input/output detrainment profile [m-1].
     """
+    from __externals__ import C1_DEEP, C1_MID, C1_SHAL
+
     with computation(PARALLEL), interval(...):
+        detrainment_coefficient = 0.0
+        if plume == constants.DEEP:
+            detrainment_coefficient = C1_DEEP
+        elif plume == constants.SHALLOW:
+            detrainment_coefficient = C1_SHAL
+        elif plume == constants.MID:
+            detrainment_coefficient = C1_MID
         if error_code[0, 0][plume] == 0:
             if K > cloud_base[0, 0][plume] and K < cloud_top[0, 0][plume]:
                 c1d = abs(detrainment_coefficient)
@@ -1231,7 +1274,7 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        scheme_config: CumulusParameterizationConfig,
+        scheme_config: GF2020CumulusParameterizationConfig,
     ) -> None:
         """Construct the implemented updraft stencils.
 
@@ -1250,6 +1293,9 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
             func=_updraft_entrainment_and_detrainment,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
+                "ENTR_DP": Float(config.ENTR_DP),
+                "ENTR_MD": Float(config.ENTR_MD),
+                "ENTR_SH": Float(config.ENTR_SH),
                 "MIN_ENTR_RATE": scheme_config.physics.MIN_ENTR_RATE,
                 "SMALLER_QV": scheme_config.internal.SMALLER_QV,
                 "ZERO_DIFF_ENTR": scheme_config.triggers.ZERO_DIFF_ENTR,
@@ -1260,6 +1306,9 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
             func=_cloud_limits,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
+                "AVE_LAYER_DP": Float(config.AVE_LAYER_DP),
+                "AVE_LAYER_MD": Float(config.AVE_LAYER_MD),
+                "AVE_LAYER_SH": Float(config.AVE_LAYER_SH),
                 "BC_METH": config.BC_METH,
                 "CP": constants.CP,
                 "MOIST_TRIGGER": scheme_config.triggers.MOIST_TRIGGER,
@@ -1271,13 +1320,26 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         self._downdraft_profile = stencil_factory.from_dims_halo(
             func=_downdraft_profile,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"DOWNDRAFT": scheme_config.general.DOWNDRAFT, "ZERO_DIFF_ENTR": scheme_config.triggers.ZERO_DIFF_ENTR},
+            externals={
+                "DOWNDRAFT": scheme_config.general.DOWNDRAFT,
+                "ENTR_DP": Float(config.ENTR_DP),
+                "ENTR_MD": Float(config.ENTR_MD),
+                "ENTR_SH": Float(config.ENTR_SH),
+                "ZERO_DIFF_ENTR": scheme_config.triggers.ZERO_DIFF_ENTR,
+            },
         )
 
         self._source_moist_static_energy = stencil_factory.from_dims_halo(
             func=source_moist_static_energy,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"BC_METH": config.BC_METH, "CP": constants.CP, "XLV": constants.XLV},
+            externals={
+                "AVE_LAYER_DP": Float(config.AVE_LAYER_DP),
+                "AVE_LAYER_MD": Float(config.AVE_LAYER_MD),
+                "AVE_LAYER_SH": Float(config.AVE_LAYER_SH),
+                "BC_METH": config.BC_METH,
+                "CP": constants.CP,
+                "XLV": constants.XLV,
+            },
         )
 
         self._stable_layer = stencil_factory.from_dims_halo(
@@ -1304,7 +1366,15 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         self._mass_flux_parameters = stencil_factory.from_dims_halo(
             func=_mass_flux_parameters,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"BETA_SH": scheme_config.triggers.BETA_SH},
+            externals={
+                "BETA_SH": scheme_config.triggers.BETA_SH,
+                "CUM_HEI_UPDF_LAND_DP": Float(scheme_config.physics.CUM_HEI_UPDF_LAND[0]),
+                "CUM_HEI_UPDF_LAND_MD": Float(scheme_config.physics.CUM_HEI_UPDF_LAND[2]),
+                "CUM_HEI_UPDF_LAND_SH": Float(scheme_config.physics.CUM_HEI_UPDF_LAND[1]),
+                "CUM_HEI_UPDF_OCEAN_DP": Float(scheme_config.physics.CUM_HEI_UPDF_OCEAN[0]),
+                "CUM_HEI_UPDF_OCEAN_MD": Float(scheme_config.physics.CUM_HEI_UPDF_OCEAN[2]),
+                "CUM_HEI_UPDF_OCEAN_SH": Float(scheme_config.physics.CUM_HEI_UPDF_OCEAN[1]),
+            },
         )
 
         self._mass_flux_initial = stencil_factory.from_dims_halo(
@@ -1351,7 +1421,12 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         self._first_guess_thermodynamics = stencil_factory.from_dims_halo(
             func=_first_guess_thermodynamics,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={"BC_METH": config.BC_METH},
+            externals={
+                "AVE_LAYER_DP": Float(config.AVE_LAYER_DP),
+                "AVE_LAYER_MD": Float(config.AVE_LAYER_MD),
+                "AVE_LAYER_SH": Float(config.AVE_LAYER_SH),
+                "BC_METH": config.BC_METH,
+            },
         )
 
         self._updraft_buoyancy = stencil_factory.from_dims_halo(
@@ -1367,12 +1442,16 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         self._updraft_microphysics_detrainment = stencil_factory.from_dims_halo(
             func=_updraft_microphysics_detrainment,
             compute_dims=[I_DIM, J_DIM, K_DIM],
+            externals={"C1_DEEP": Float(config.C1_DEEP), "C1_MID": Float(config.C1_MID), "C1_SHAL": Float(config.C1_SHAL)},
         )
 
         self._initialize_updraft_moisture = stencil_factory.from_dims_halo(
             func=initialize_updraft_moisture,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
+                "AVE_LAYER_DP": Float(config.AVE_LAYER_DP),
+                "AVE_LAYER_MD": Float(config.AVE_LAYER_MD),
+                "AVE_LAYER_SH": Float(config.AVE_LAYER_SH),
                 "BC_METH": config.BC_METH,
                 "LIGHT": False,
                 "USE_LINEAR_SUBCL_MF": scheme_config.triggers.USE_LINEAR_SUBCL_MF,
@@ -1384,6 +1463,9 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
             func=initialize_updraft_moisture,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
+                "AVE_LAYER_DP": Float(config.AVE_LAYER_DP),
+                "AVE_LAYER_MD": Float(config.AVE_LAYER_MD),
+                "AVE_LAYER_SH": Float(config.AVE_LAYER_SH),
                 "BC_METH": config.BC_METH,
                 "LIGHT": True,
                 "USE_LINEAR_SUBCL_MF": scheme_config.triggers.USE_LINEAR_SUBCL_MF,
@@ -1393,11 +1475,19 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
 
         moisture_externals = {
             "AUTOCONV": scheme_config.triggers.AUTOCONV,
+            "C0_DEEP": Float(config.C0_DEEP),
             "C0_ICE_EFF": config.C0_ICE_EFF,
+            "C0_MID": Float(config.C0_MID),
+            "C0_SHAL": Float(config.C0_SHAL),
             "CP": constants.CP,
             "FRAC_MODIS": scheme_config.triggers.FRAC_MODIS,
             "GRAV": MAPL_GRAV,
             "ICE_POLYNOMIAL": config.ICE_FRACTION_POLYNOMIAL,
+            "QRC_CRIT": Float(config.QRC_CRIT),
+            "QRC_CRIT_LND_DP": Float(config.QRC_CRIT_LND_DP),
+            "QRC_CRIT_LND_MD": Float(config.QRC_CRIT_LND_MD),
+            "QRC_CRIT_OCN_DP": Float(config.QRC_CRIT_OCN_DP),
+            "QRC_CRIT_OCN_MD": Float(config.QRC_CRIT_OCN_MD),
             "XLV": constants.XLV,
         }
         self._integrate_updraft_moisture = stencil_factory.from_dims_halo(
@@ -1659,38 +1749,9 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
             convective_cloud_water: Input/output convective cloud-water profile
                 [kg kg-1].
         """
-        if plume == constants.DEEP:
-            plume_entrainment = self._config.ENTR_DP
-            layer_depth = self._config.AVE_LAYER_DP
-            height_land = self._scheme_config.physics.CUM_HEI_UPDF_LAND[0]
-            height_ocean = self._scheme_config.physics.CUM_HEI_UPDF_OCEAN[0]
-            detrainment_coefficient = self._config.C1_DEEP
-            conversion_rate = self._config.C0_DEEP
-            critical_land = self._config.QRC_CRIT_LND_DP
-            critical_ocean = self._config.QRC_CRIT_OCN_DP
-        elif plume == constants.SHALLOW:
-            plume_entrainment = self._config.ENTR_SH
-            layer_depth = self._config.AVE_LAYER_SH
-            height_land = self._scheme_config.physics.CUM_HEI_UPDF_LAND[1]
-            height_ocean = self._scheme_config.physics.CUM_HEI_UPDF_OCEAN[1]
-            detrainment_coefficient = self._config.C1_SHAL
-            conversion_rate = self._config.C0_SHAL
-            critical_land = self._config.QRC_CRIT
-            critical_ocean = self._config.QRC_CRIT
-        else:
-            plume_entrainment = self._config.ENTR_MD
-            layer_depth = self._config.AVE_LAYER_MD
-            height_land = self._scheme_config.physics.CUM_HEI_UPDF_LAND[2]
-            height_ocean = self._scheme_config.physics.CUM_HEI_UPDF_OCEAN[2]
-            detrainment_coefficient = self._config.C1_MID
-            conversion_rate = self._config.C0_MID
-            critical_land = self._config.QRC_CRIT_LND_MD
-            critical_ocean = self._config.QRC_CRIT_OCN_MD
-
         # 4.1 Updraft entrainment and detrainment profiles.
         self._updraft_entrainment_and_detrainment(
             plume=plume,
-            plume_entrainment=plume_entrainment,
             error_code=error_code,
             lcl_level=lcl_level,
             forced_vapor_cloud=forced_vapor_cloud,
@@ -1703,7 +1764,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         # 4.2 Determine convective cloud base and top limits.
         self._cloud_limits(
             plume=plume,
-            layer_depth=layer_depth,
             error_code=error_code,
             origin_level=origin_level,
             lcl_level=lcl_level,
@@ -1735,7 +1795,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         # Setup initial downdraft profile parameters.
         self._downdraft_profile(
             plume=plume,
-            plume_entrainment=plume_entrainment,
             error_code=error_code,
             scale_dependence=scale_dependence,
             downdraft_rate=downdraft_rate,
@@ -1746,7 +1805,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         # Update source parcels.
         self._source_moist_static_energy(
             plume=plume,
-            layer_depth=layer_depth,
             error_code=error_code,
             origin_level=origin_level,
             ocean_fraction=ocean_fraction,
@@ -1809,8 +1867,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         # 4.4 Updraft initiation and first guess thermodynamics.
         self._mass_flux_parameters(
             plume=plume,
-            height_land=height_land,
-            height_ocean=height_ocean,
             error_code=error_code,
             origin_level=origin_level,
             cloud_base=cloud_base,
@@ -1931,7 +1987,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
 
         self._first_guess_thermodynamics(
             plume=plume,
-            layer_depth=layer_depth,
             error_code=error_code,
             origin_level=origin_level,
             start_level=start_level,
@@ -1978,7 +2033,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
         # 4.5 Updraft microphysics & vertical velocity.
         self._updraft_microphysics_detrainment(
             plume=plume,
-            detrainment_coefficient=detrainment_coefficient,
             error_code=error_code,
             cloud_base=cloud_base,
             cloud_top=cloud_top,
@@ -1991,7 +2045,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
             if self._scheme_config.internal.FIRST_GUESS_W or self._scheme_config.triggers.AUTOCONV == 4:
                 self._initialize_updraft_moisture_light(
                     plume=plume,
-                    layer_depth=layer_depth,
                     error_code=error_code,
                     origin_level=origin_level,
                     start_level=start_level,
@@ -2015,9 +2068,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
 
                 self._integrate_updraft_moisture_light(
                     plume=plume,
-                    conversion_rate=conversion_rate,
-                    critical_land=critical_land,
-                    critical_ocean=critical_ocean,
                     error_code=error_code,
                     start_level=start_level,
                     cloud_top=cloud_top,
@@ -2082,7 +2132,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
 
             self._initialize_updraft_moisture(
                 plume=plume,
-                layer_depth=layer_depth,
                 error_code=error_code,
                 origin_level=origin_level,
                 start_level=start_level,
@@ -2106,9 +2155,6 @@ class UpdraftPlumeModelAndBoundaryDetermination(NDSLRuntime):
 
             self._integrate_updraft_moisture(
                 plume=plume,
-                conversion_rate=conversion_rate,
-                critical_land=critical_land,
-                critical_ocean=critical_ocean,
                 error_code=error_code,
                 start_level=start_level,
                 cloud_top=cloud_top,

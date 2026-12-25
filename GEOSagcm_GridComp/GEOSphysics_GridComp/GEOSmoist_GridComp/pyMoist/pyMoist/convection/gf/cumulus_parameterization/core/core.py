@@ -3,7 +3,7 @@ from ndsl.dsl.typing import Int
 
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.core.closure_and_cloud_work_function import ClosureAndCloudWorkFunction
 from pyMoist.convection.gf.cumulus_parameterization.core.convective_triggering_and_vertical_bounds import ConvectiveTriggeringAndVerticalBounds
 from pyMoist.convection.gf.cumulus_parameterization.core.downdraft_plume_model import DowndraftPlumeModel
@@ -29,7 +29,7 @@ class CumulusParameterizationCore(NDSLRuntime):
         stencil_factory: StencilFactory,
         quantity_factory: QuantityFactory,
         config: GFConfig,
-        scheme_config: CumulusParameterizationConfig,
+        scheme_config: GF2020CumulusParameterizationConfig,
         use_gcc_washout: Quantity,
     ) -> None:
         """Allocate scratch for the plume loop.

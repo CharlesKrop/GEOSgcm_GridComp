@@ -8,7 +8,7 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int
 from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.config import CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.core.scheme_parameters_and_initialization import FloatFieldIJEnsemble
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 from pyMoist.convection_tracers import (
@@ -18,9 +18,6 @@ from pyMoist.convection_tracers import (
     FloatField_ConvectionTracers,
     FloatFieldIJ_ConvectionTracers,
 )
-
-
-# 8. Grid-scale feedbacks & chemistry transport.
 
 
 def _tracer_cloud_levels(
@@ -49,7 +46,6 @@ def _tracer_cloud_levels(
 
 def _tracer_cloud_boundary(
     plume: Int,
-    layer_depth: Float,
     error: IntFieldIJPlume,
     source_level: IntFieldIJPlume,
     ocean_fraction: FloatFieldIJ,
@@ -69,9 +65,16 @@ def _tracer_cloud_boundary(
         cloud_chemistry: Input cloud-level tracer mixing ratios.
         boundary: Output source-parcel mixing ratio for each tracer.
     """
-    from __externals__ import BC_METH, NUMBER_OF_TRACERS, k_end
+    from __externals__ import AVE_LAYER_DP, AVE_LAYER_MD, AVE_LAYER_SH, BC_METH, NUMBER_OF_TRACERS, k_end
 
     with computation(FORWARD), interval(0, 1):
+        if plume == constants.DEEP:
+            layer_depth = AVE_LAYER_DP
+        elif plume == constants.MID:
+            layer_depth = AVE_LAYER_MD
+        elif plume == constants.SHALLOW:
+            layer_depth = AVE_LAYER_SH
+
         if error[0, 0][plume] == 0:
             source = source_level[0, 0][plume]
             species = 0
@@ -170,7 +173,7 @@ def _tracer_updraft(
         scavenged: Output tracer concentrations scavenged by rain.
         total_scavenged: Output column-integrated scavenged tracer.
     """
-    from __externals__ import GRAV, MID, NUMBER_OF_TRACERS, USE_TRACER_SCAVEN
+    from __externals__ import NUMBER_OF_TRACERS, USE_TRACER_SCAVEN
 
     with computation(FORWARD), interval(0, 1):
         species = 0
@@ -193,7 +196,7 @@ def _tracer_updraft(
             detrainment = 0.5 * (mass * updraft_detrainment[0, 0, -1])
             denominator = flux - detrainment + entrainment
             velocity = deep_velocity
-            if plume == MID:
+            if plume == constants.MID:
                 velocity = mid_velocity
             dz = cloud_height - cloud_height[0, 0, -1]
             dp = 100.0 * (cloud_pressure - cloud_pressure[0, 0, 1])
@@ -222,7 +225,7 @@ def _tracer_updraft(
                         removed = max(0.0, value * (1.0 - exp(-liquid * 2.0e-3 * dz / max(velocity, 0.1))))
                 scavenged[0, 0, 0][species] = removed
                 updraft[0, 0, 0][species] = value - removed
-                total_scavenged[0, 0][species] = total_scavenged[0, 0][species] + removed * dp / GRAV
+                total_scavenged[0, 0][species] = total_scavenged[0, 0][species] + removed * dp / MAPL_GRAV
                 species += 1
 
 
@@ -264,7 +267,7 @@ def _tracer_downdraft(
         downdraft: Output downdraft tracer mixing ratios.
         evaporated: Output negative tracer evaporation terms.
     """
-    from __externals__ import GRAV, NUMBER_OF_TRACERS, USE_TRACER_EVAP
+    from __externals__ import NUMBER_OF_TRACERS, USE_TRACER_EVAP
 
     with computation(PARALLEL), interval(...):
         species = 0
@@ -295,7 +298,7 @@ def _tracer_downdraft(
                     value = (previous * flux - previous * detrainment + chemistry[0, 0, 0][species] * entrainment) / denominator
                 else:
                     value = downdraft[0, 0, 1][species]
-                added = -fraction * total_scavenged[0, 0][species] * GRAV / dp
+                added = -fraction * total_scavenged[0, 0][species] * MAPL_GRAV / dp
                 evaporated[0, 0, 0][species] = added
                 downdraft[0, 0, 0][species] = value - added
                 species += 1
@@ -343,7 +346,7 @@ def _tracer_implicit_coefficients(
         upper: Output upper diagonal of the transport matrix.
         rhs: Output tracer-specific right-hand sides.
     """
-    from __externals__ import ALP1, DTIME, GRAV, NUMBER_OF_TRACERS, USE_TRACER_EVAP, USE_TRACER_SCAVEN
+    from __externals__ import ALP1, DTIME, NUMBER_OF_TRACERS, USE_TRACER_EVAP, USE_TRACER_SCAVEN
 
     with computation(PARALLEL), interval(0, -1):
         if error[0, 0][plume] == 0 and K <= cloud_top[0, 0][plume]:
@@ -355,7 +358,7 @@ def _tracer_implicit_coefficients(
             fm = 0.5 * (env - abs(env))
             fp_next = 0.5 * (env_next + abs(env_next))
             fm_next = 0.5 * (env_next - abs(env_next))
-            beta = DTIME * GRAV / (100.0 * (cloud_pressure - cloud_pressure[0, 0, 1]))
+            beta = DTIME * MAPL_GRAV / (100.0 * (cloud_pressure - cloud_pressure[0, 0, 1]))
             lower = ALP1 * beta * fm
             diagonal = 1.0 + ALP1 * beta * (fp - fm_next)
             upper = -ALP1 * beta * fp_next
@@ -468,7 +471,7 @@ def _tracer_residual(
         residual: Output column-integrated scavenging minus evaporation.
         tendency: Input/output tracer transport tendencies.
     """
-    from __externals__ import GRAV, NUMBER_OF_TRACERS
+    from __externals__ import NUMBER_OF_TRACERS
 
     with computation(FORWARD), interval(0, 1):
         species = 0
@@ -488,16 +491,16 @@ def _tracer_residual(
                         mass * downdraft_mass_flux[0, 0, 0][plume] * evaporated[0, 0, 0][species]
                         + mass * downdraft_mass_flux[0, 0, 1][plume] * evaporated[0, 0, 1][species]
                     )
-                    * GRAV
+                    * MAPL_GRAV
                     / dp
                     * edt
                 )
-                wetdep = 0.5 * (mass * updraft_mass_flux * scavenged[0, 0, 0][species] + mass * updraft_mass_flux[0, 0, 1] * scavenged[0, 0, 1][species]) * GRAV / dp
-                residual[0, 0][species] = residual[0, 0][species] + (wetdep - evap) * dp / GRAV
+                wetdep = 0.5 * (mass * updraft_mass_flux * scavenged[0, 0, 0][species] + mass * updraft_mass_flux[0, 0, 1] * scavenged[0, 0, 1][species]) * MAPL_GRAV / dp
+                residual[0, 0][species] = residual[0, 0][species] + (wetdep - evap) * dp / MAPL_GRAV
                 species += 1
     with computation(PARALLEL), interval(0, -1):
         if error[0, 0][plume] == 0 and K <= cloud_top[0, 0][plume]:
-            beta = GRAV / (cloud_pressure.at(K=0) - cloud_pressure.at(K=cloud_top[0, 0][plume] + 1))
+            beta = MAPL_GRAV / (cloud_pressure.at(K=0) - cloud_pressure.at(K=cloud_top[0, 0][plume] + 1))
             species = 0
             while species < NUMBER_OF_TRACERS:
                 if residual[0, 0][species] < 0.0:
@@ -624,29 +627,34 @@ class ChemistryTransport(NDSLRuntime):
         self._tracer_cloud_levels = stencil_factory.from_dims_halo(
             func=_tracer_cloud_levels,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals=ntr,
+            externals={"NUMBER_OF_TRACERS": number_of_tracers},
         )
         self._tracer_cloud_boundary = stencil_factory.from_dims_halo(
             func=_tracer_cloud_boundary,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={**ntr, "BC_METH": config.BC_METH},
+            externals={
+                "NUMBER_OF_TRACERS": number_of_tracers,
+                "BC_METH": config.BC_METH,
+                "AVE_LAYER_DP": config.AVE_LAYER_DP,
+                "AVE_LAYER_MD": config.AVE_LAYER_MD,
+                "AVE_LAYER_SH": config.AVE_LAYER_SH,
+            },
         )
         self._tracer_updraft = stencil_factory.from_dims_halo(
             func=_tracer_updraft,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={**ntr, "GRAV": MAPL_GRAV, "MID": constants.MID, "USE_TRACER_SCAVEN": config.USE_TRACER_SCAVEN},
+            externals={"NUMBER_OF_TRACERS": number_of_tracers, "USE_TRACER_SCAVEN": config.USE_TRACER_SCAVEN},
         )
         self._tracer_downdraft = stencil_factory.from_dims_halo(
             func=_tracer_downdraft,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={**ntr, "GRAV": MAPL_GRAV, "USE_TRACER_EVAP": config.USE_TRACER_EVAP},
+            externals={"NUMBER_OF_TRACERS": number_of_tracers, "USE_TRACER_EVAP": config.USE_TRACER_EVAP},
         )
         self._tracer_implicit_coefficients = stencil_factory.from_dims_halo(
             func=_tracer_implicit_coefficients,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
-                **ntr,
-                "GRAV": MAPL_GRAV,
+                "NUMBER_OF_TRACERS": number_of_tracers,
                 "DTIME": config.DTIME,
                 "ALP1": config.ALP1,
                 "USE_TRACER_EVAP": config.USE_TRACER_EVAP,
@@ -656,12 +664,12 @@ class ChemistryTransport(NDSLRuntime):
         self._tracer_implicit_solve = stencil_factory.from_dims_halo(
             func=_tracer_implicit_solve,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={**ntr, "DTIME": config.DTIME},
+            externals={"NUMBER_OF_TRACERS": number_of_tracers, "DTIME": config.DTIME},
         )
         self._tracer_residual = stencil_factory.from_dims_halo(
             func=_tracer_residual,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={**ntr, "GRAV": MAPL_GRAV},
+            externals={"NUMBER_OF_TRACERS": number_of_tracers},
         )
         self._restore_tracer_transport_fluxes = stencil_factory.from_dims_halo(
             func=_restore_tracer_transport_fluxes,
@@ -743,11 +751,11 @@ class ChemistryTransport(NDSLRuntime):
             tendency_deep: Input/output deep-plume tracer tendency.
             tendency_mid: Input/output congestus tracer tendency.
         """
-        layer_depth = self._config.AVE_LAYER_DP
-        if plume == constants.MID:
-            layer_depth = self._config.AVE_LAYER_MD
+        # 8.1 Atmospheric Composition / Tracer Transport
         self._tracer_cloud_levels(plume, error, chemistry, self._locals.cloud)
-        self._tracer_cloud_boundary(plume, layer_depth, error, source_level, ocean_fraction, pressure, self._locals.cloud, self._locals.boundary)
+
+        self._tracer_cloud_boundary(plume, error, source_level, ocean_fraction, pressure, self._locals.cloud, self._locals.boundary)
+
         self._tracer_updraft(
             plume,
             error,
@@ -772,6 +780,7 @@ class ChemistryTransport(NDSLRuntime):
             self._locals.scavenged,
             self._locals.total_scavenged,
         )
+
         self._tracer_downdraft(
             plume,
             error,
@@ -790,6 +799,7 @@ class ChemistryTransport(NDSLRuntime):
             self._locals.downdraft,
             self._locals.evaporated,
         )
+
         self._tracer_implicit_coefficients(
             plume,
             error,
@@ -810,6 +820,7 @@ class ChemistryTransport(NDSLRuntime):
             self._locals.upper,
             self._locals.rhs,
         )
+
         if plume == constants.DEEP:
             self._tracer_implicit_solve(
                 plume,
@@ -823,6 +834,7 @@ class ChemistryTransport(NDSLRuntime):
                 chemistry,
                 tendency_deep,
             )
+
             self._tracer_residual(
                 plume,
                 error,
@@ -837,6 +849,7 @@ class ChemistryTransport(NDSLRuntime):
                 self._locals.residual,
                 tendency_deep,
             )
+
         else:
             self._tracer_implicit_solve(
                 plume,
@@ -850,6 +863,7 @@ class ChemistryTransport(NDSLRuntime):
                 chemistry,
                 tendency_mid,
             )
+
             self._tracer_residual(
                 plume,
                 error,
@@ -864,6 +878,7 @@ class ChemistryTransport(NDSLRuntime):
                 self._locals.residual,
                 tendency_mid,
             )
+
         self._restore_tracer_transport_fluxes(
             plume,
             error,
@@ -908,7 +923,6 @@ def _kinetic_energy_to_heating(
         dissipated_energy: Output column-integrated kinetic energy change.
         momentum_change: Output column-integrated momentum change.
     """
-    from __externals__ import CP, GRAV
 
     with computation(FORWARD), interval(0, 1):
         dissipated_energy = 0.0
@@ -919,19 +933,17 @@ def _kinetic_energy_to_heating(
                 dp = (pressure.at(K=level) - pressure.at(K=level + 1)) * 100.0
                 du = tendency_u.at(K=level)
                 dv = tendency_v.at(K=level)
-                dissipated_energy = dissipated_energy - (du * u.at(K=level) + dv * v.at(K=level)) * dp / GRAV
+                dissipated_energy = dissipated_energy - (du * u.at(K=level) + dv * v.at(K=level)) * dp / MAPL_GRAV
                 momentum_change = momentum_change + sqrt(du * du + dv * dv) * dp
                 level += 1
     with computation(PARALLEL), interval(0, -1):
         if error[0, 0][plume] == 0 and K <= cloud_top[0, 0][plume] and momentum_change > 0.0:
             fraction = sqrt(tendency_u * tendency_u + tendency_v * tendency_v) / momentum_change
-            tendency_t = tendency_t + fraction * dissipated_energy * GRAV / CP
+            tendency_t = tendency_t + fraction * dissipated_energy * MAPL_GRAV / constants.CP
 
 
 def _ensemble_mass_flux(
     plume: Int,
-    choice: Int,
-    mass_flux_adjustment: Float,
     error: IntFieldIJPlume,
     cloud_base: IntFieldIJPlume,
     cloud_top: IntFieldIJPlume,
@@ -968,9 +980,15 @@ def _ensemble_mass_flux(
         mass_flux: Output cloud-base mass flux by plume [kg m-2 s-1].
         precipitation: Output initial precipitation by plume [kg m-2 s-1].
     """
-    from __externals__ import CP, DEEP, DTIME, GRAV, MAX_TQ_TEND, XLV
+    from __externals__ import CLOSURE_CONGESTUS, CLOSURE_DEEP, CUM_FADJ_MASSFLX_DP, CUM_FADJ_MASSFLX_MD, DTIME, MAX_TQ_TEND
 
     with computation(FORWARD), interval(0, 1):
+        if plume == constants.DEEP:
+            choice = CLOSURE_DEEP
+            mass_flux_adjustment = CUM_FADJ_MASSFLX_DP
+        else:
+            choice = CLOSURE_CONGESTUS
+            mass_flux_adjustment = CUM_FADJ_MASSFLX_MD
         mass_flux[0, 0][plume] = 0.0
         precipitation[0, 0][plume] = 0.0
         if error[0, 0][plume] == 0:
@@ -980,7 +998,7 @@ def _ensemble_mass_flux(
                     ensemble[0, 0][member] = 0.0
                 member += 1
             average = 0.0
-            if plume == DEEP:
+            if plume == constants.DEEP:
                 member = 0
                 while member < 16:
                     average = average + ensemble[0, 0][member]
@@ -1002,7 +1020,7 @@ def _ensemble_mass_flux(
                     error[0, 0][plume] = 15
             if error[0, 0][plume] == 0:
                 base = cloud_base[0, 0][plume]
-                flux = min(flux, 100.0 * (pressure.at(K=base) - pressure.at(K=base + 1)) / (GRAV * DTIME))
+                flux = min(flux, 100.0 * (pressure.at(K=base) - pressure.at(K=base + 1)) / (MAPL_GRAV * DTIME))
                 if MAX_TQ_TEND > 0.0:
                     max_t = 0.0
                     max_q = 0.0
@@ -1011,7 +1029,7 @@ def _ensemble_mass_flux(
                         max_t = max(max_t, abs(tendency_t.at(K=level)))
                         max_q = max(max_q, abs(tendency_vapor.at(K=level)))
                         level += 1
-                    limit = flux * 86400.0 * max(max_t, (XLV / CP) * max_q)
+                    limit = flux * 86400.0 * max(max_t, (constants.XLV / constants.CP) * max_q)
                     if limit > MAX_TQ_TEND:
                         correction = MAX_TQ_TEND / limit
                         flux = flux * correction
@@ -1130,7 +1148,6 @@ def _rain_evaporation_below_cloud_base(
         evaporation_flux: Output accumulated evaporation flux [kg m-2 s-1].
         evaporation_below_cloud: Input/output local evaporation flux [kg m-2 s-1].
     """
-    from __externals__ import CP, GRAV, XLV
 
     with computation(PARALLEL), interval(...):
         precipitation_flux = 0.0
@@ -1143,15 +1160,15 @@ def _rain_evaporation_below_cloud_base(
             if K <= cloud_base[0, 0][plume]:
                 deficit = max(0.0, 0.85 * saturation_vapor - environment_vapor)
                 evap = 0.05 * 5.44e-4 * deficit * (sqrt(pressure / surface_pressure) / 5.09e-3 * precipitation_flux[0, 0, 1] / 0.05) ** 0.5777
-                evap = min(evap * dp / GRAV, 0.9999 * (rain + precipitation_flux[0, 0, 1]))
+                evap = min(evap * dp / MAPL_GRAV, 0.9999 * (rain + precipitation_flux[0, 0, 1]))
             evaporation_below_cloud = evap
             precipitation_flux = max(0.0, precipitation_flux[0, 0, 1] - evap + rain)
             evaporation_flux = max(0.0, evaporation_flux[0, 0, 1] + evap - mass_flux[0, 0][plume] * efficiency[0, 0][plume] * downdraft_rain[0, 0, 0][plume])
-            dq = evap * GRAV / dp
-            dt = -evap * GRAV / dp * (XLV / CP)
+            dq = evap * MAPL_GRAV / dp
+            dt = -evap * MAPL_GRAV / dp * (constants.XLV / constants.CP)
             output_vapor[0, 0, 0][plume] = output_vapor[0, 0, 0][plume] + dq
             output_t[0, 0, 0][plume] = output_t[0, 0, 0][plume] + dt
-            output_buoyancy[0, 0, 0][plume] = output_buoyancy[0, 0, 0][plume] + CP * dt + XLV * dq
+            output_buoyancy[0, 0, 0][plume] = output_buoyancy[0, 0, 0][plume] + constants.CP * dt + constants.XLV * dq
             precipitation[0, 0][plume] = precipitation[0, 0][plume] - evap
 
 
@@ -1205,24 +1222,23 @@ def _plume_diagnostics(
         output_forced_work: Input/output deep forced cloud-work diagnostic.
         precipitation_rate: Input/output summed plume precipitation [kg m-2 s-1].
     """
-    from __externals__ import CP, DEEP, GRAV, XLV
 
     with computation(PARALLEL), interval(...):
         subsidence_energy = mass_flux[0, 0][plume] * subsidence_energy
         subsidence_vapor = mass_flux[0, 0][plume] * subsidence_vapor
         subsidence_temperature = mass_flux[0, 0][plume] * subsidence_temperature
-        if error[0, 0][plume] == 0 and plume == DEEP and K <= cloud_top[0, 0][plume] + 1:
+        if error[0, 0][plume] == 0 and plume == constants.DEEP and K <= cloud_top[0, 0][plume] + 1:
             deep_precipitation_flux = precipitation_flux
     with computation(PARALLEL), interval(0, -1):
         if error[0, 0][plume] == 0:
-            updraft_temperature[0, 0, 0][plume] = (1.0 / CP) * (cloud_energy - GRAV * height - XLV * updraft_vapor)
+            updraft_temperature[0, 0, 0][plume] = (1.0 / constants.CP) * (cloud_energy - MAPL_GRAV * height - constants.XLV * updraft_vapor)
             if K <= cloud_top[0, 0][plume]:
                 dp = 100.0 * (pressure - pressure[0, 0, 1])
-                accumulated_evaporation = accumulated_evaporation + evaporation_flux * GRAV / dp
+                accumulated_evaporation = accumulated_evaporation + evaporation_flux * MAPL_GRAV / dp
     with computation(FORWARD), interval(0, 1):
         # GF2020 driver: accumulate precipitation inside the plume loop.
         precipitation_rate = precipitation_rate + precipitation[0, 0][plume]
-        if plume == DEEP:
+        if plume == constants.DEEP:
             output_initial_work = 0.0
             output_forced_work = 0.0
             if error[0, 0][plume] == 0:
@@ -1233,7 +1249,7 @@ def _plume_diagnostics(
 class GridScaleFeedbacksAndChemistryTransport(NDSLRuntime):
     """Section 8 grid-scale feedbacks for deep and congestus plumes."""
 
-    def __init__(self, stencil_factory: StencilFactory, quantity_factory: QuantityFactory, config: GFConfig, scheme_config: CumulusParameterizationConfig) -> None:
+    def __init__(self, stencil_factory: StencilFactory, quantity_factory: QuantityFactory, config: GFConfig, scheme_config: GF2020CumulusParameterizationConfig) -> None:
         """Allocate scratch and compile the grid-scale feedback stencils.
 
         Args:
@@ -1246,27 +1262,30 @@ class GridScaleFeedbacksAndChemistryTransport(NDSLRuntime):
         self._config = config
         self._scheme_config = scheme_config
         self._locals = GridScaleFeedbackLocals.make_locals(quantity_factory)
-        thermodynamics = {"CP": constants.CP, "GRAV": MAPL_GRAV, "XLV": constants.XLV}
         self._kinetic_energy_to_heating = stencil_factory.from_dims_halo(
             func=_kinetic_energy_to_heating,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals=thermodynamics,
         )
         self._ensemble_mass_flux = stencil_factory.from_dims_halo(
             func=_ensemble_mass_flux,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={**thermodynamics, "DEEP": constants.DEEP, "DTIME": config.DTIME, "MAX_TQ_TEND": scheme_config.general.MAX_TQ_TEND},
+            externals={
+                "CUM_FADJ_MASSFLX_MD": scheme_config.physics.CUM_FADJ_MASSFLX[constants.MID],
+                "CUM_FADJ_MASSFLX_DP": scheme_config.physics.CUM_FADJ_MASSFLX[constants.DEEP],
+                "CLOSURE_CONGESTUS": config.CLOSURE_CONGESTUS,
+                "CLOSURE_DEEP": config.CLOSURE_DEEP,
+                "DTIME": config.DTIME,
+                "MAX_TQ_TEND": scheme_config.general.MAX_TQ_TEND,
+            },
         )
         self._ensemble_tendencies = stencil_factory.from_dims_halo(func=_ensemble_tendencies, compute_dims=[I_DIM, J_DIM, K_DIM])
         self._rain_evaporation_below_cloud_base = stencil_factory.from_dims_halo(
             func=_rain_evaporation_below_cloud_base,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals=thermodynamics,
         )
         self._plume_diagnostics = stencil_factory.from_dims_halo(
             func=_plume_diagnostics,
             compute_dims=[I_DIM, J_DIM, K_DIM],
-            externals={**thermodynamics, "DEEP": constants.DEEP},
         )
 
     def __call__(
@@ -1378,12 +1397,7 @@ class GridScaleFeedbacksAndChemistryTransport(NDSLRuntime):
             output_forced_work: Input/output deep forced cloud-work diagnostic.
             precipitation_rate: Input/output summed plume precipitation [kg m-2 s-1].
         """
-        if plume == constants.DEEP:
-            choice = self._config.CLOSURE_DEEP
-            adjustment = self._scheme_config.physics.CUM_FADJ_MASSFLX[constants.DEEP]
-        else:
-            choice = self._config.CLOSURE_CONGESTUS
-            adjustment = self._scheme_config.physics.CUM_FADJ_MASSFLX[constants.MID]
+        # 8. Grid-scale feedbacks & chemistry transport.
         self._kinetic_energy_to_heating(
             plume,
             error,
@@ -1397,10 +1411,9 @@ class GridScaleFeedbacksAndChemistryTransport(NDSLRuntime):
             self._locals.dissipated_energy,
             self._locals.momentum_change,
         )
+
         self._ensemble_mass_flux(
             plume,
-            choice,
-            adjustment,
             error,
             cloud_base,
             cloud_top,
@@ -1416,6 +1429,7 @@ class GridScaleFeedbacksAndChemistryTransport(NDSLRuntime):
             mass_flux,
             precipitation,
         )
+
         self._ensemble_tendencies(
             plume,
             error,
@@ -1436,6 +1450,7 @@ class GridScaleFeedbacksAndChemistryTransport(NDSLRuntime):
             output_buoyancy,
             precipitation,
         )
+
         self._rain_evaporation_below_cloud_base(
             plume,
             error,
@@ -1457,6 +1472,7 @@ class GridScaleFeedbacksAndChemistryTransport(NDSLRuntime):
             evaporation_flux,
             evaporation_below_cloud,
         )
+
         self._plume_diagnostics(
             plume,
             error,
