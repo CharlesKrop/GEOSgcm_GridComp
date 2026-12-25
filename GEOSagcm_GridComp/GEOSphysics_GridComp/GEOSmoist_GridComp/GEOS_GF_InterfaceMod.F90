@@ -152,7 +152,7 @@ subroutine GF_Initialize (MAPL, CF, CLOCK, IMPORT, EXPORT, RC)
       elseif (trim(GF_ENV_SETTING)=='DYNAMICS') then
          call MAPL_ConfigSetAttribute(CF, 1, 'DSL__GF_ENV_SETTING:', RC=STATUS); VERIFY_(STATUS)
       endif
-      call MAPL_pybridge_gcinit( "pyMoist.fortran.param_interfaces.convection.GF2020_interface", MAPL, IMPORT, EXPORT )
+      call MAPL_pybridge_gcinit( "pyMoist.fortran.param_interfaces.convection.GF2020_Interface", MAPL, IMPORT, EXPORT )
     else
     if (LM .eq. 72) then
       call MAPL_GetResource(MAPL, USE_GF2020                , 'USE_GF2020:'            ,default= 0,    RC=STATUS );VERIFY_(STATUS)
@@ -618,7 +618,7 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
       DSL__GF2020_LONS = LONS
       DSL__GF2020_LATS = LATS
       call CNV_Tracers_To_SOA()
-      call MAPL_pybridge_gcrun_with_internal( "pyMoist.fortran.param_interfaces.convection.GF2020_interface", MAPL, IMPORT, EXPORT, INTERNAL )
+      call MAPL_pybridge_gcrun_with_internal( "pyMoist.fortran.param_interfaces.convection.GF2020_Interface", MAPL, IMPORT, EXPORT, INTERNAL )
       call CNV_Tracers_To_AOS()
     else
 
@@ -1049,7 +1049,7 @@ subroutine GF_Finalize(gc, import, export, rc)
 
 
   if (USE_PYMOIST_GF2020) then
-    call MAPL_pybridge_gcfinalize( "pyMoist.fortran.param_interfaces.convection.GF2020_interface", MAPL, IMPORT, EXPORT )
+   call MAPL_pybridge_gcfinalize( "pyMoist.fortran.param_interfaces.convection.GF2020_Interface", MAPL, IMPORT, EXPORT )
   endif
 
 end subroutine GF_Finalize
