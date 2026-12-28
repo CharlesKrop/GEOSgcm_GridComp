@@ -4,9 +4,8 @@ from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, computation, exp, interval, sqr
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.convection.gf.cumulus_parameterization import constants
-from pyMoist.convection.gf.cumulus_parameterization.core.shared import get_cloud_bc
+from pyMoist.convection.gf.cumulus_parameterization.core.shared import fract_liq_f, get_cloud_bc, get_delmix_offset
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
-from pyMoist.shared.cloud_processes import ice_fraction
 
 
 def initialize_updraft_moisture(
@@ -86,15 +85,7 @@ def initialize_updraft_moisture(
                 + 0.5 * additive_buoyancy / XLV
             )
             if not LIGHT and plume == constants.SHALLOW and USE_LINEAR_SUBCL_MF == 1:
-                sum_dp = 0.0
-                sum_vapor = 0.0
-                level = 0
-                while level <= start_level:
-                    dp = pressure.at(K=level + 1) - pressure.at(K=level)
-                    sum_dp = sum_dp + dp
-                    sum_vapor = sum_vapor + dp * vapor_cloud.at(K=level)
-                    level += 1
-                subcloud_offset = abs(source - sum_vapor / (sum_dp + 1.0e-12))
+                subcloud_offset = get_delmix_offset(pressure, vapor_cloud, source, start_level)
 
     with computation(PARALLEL), interval(0, -1):
         precipitation[0, 0, 0][plume] = 0.0
@@ -235,9 +226,7 @@ def integrate_updraft_moisture(
                     integrated_precipitation[0, 0][plume] = 0.0
                 else:
                     if AUTOCONV == 2 or AUTOCONV == 3 or AUTOCONV == 4 or AUTOCONV == 5:
-                        liquid_fraction = min(1.0, (max(0.0, temperature - 235.16) / (273.16 - 235.16)) ** 2)
-                        if FRAC_MODIS == 1:
-                            liquid_fraction = 1.0 - ice_fraction(temperature, convection_fraction, surface_type, ICE_POLYNOMIAL)
+                        liquid_fraction = fract_liq_f(temperature, convection_fraction, surface_type, FRAC_MODIS, ICE_POLYNOMIAL)
                     if AUTOCONV == 1:
                         cx0 = conversion_rate * dz
                         condensate[0, 0, 0][plume] = condensate_before_rain / (1.0 + cx0)

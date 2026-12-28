@@ -10,6 +10,7 @@ from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.core.scheme_parameters_and_initialization import FloatFieldIJEnsemble
+from pyMoist.convection.gf.cumulus_parameterization.core.shared import get_cloud_bc, tridiag
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 from pyMoist.convection_tracers import (
     CONVECTION_TRACER_DIM,
@@ -50,22 +51,21 @@ def _tracer_cloud_boundary(
     source_level: IntFieldIJPlume,
     ocean_fraction: FloatFieldIJ,
     pressure: FloatField,
-    cloud_chemistry: FloatField_ConvectionTracers,
-    boundary: FloatFieldIJ_ConvectionTracers,
+    cloud_chemistry: FloatField,
+    boundary: FloatFieldIJ,
 ) -> None:
-    """Average each tracer over the Fortran source-parcel layer.
+    """Average one tracer over the Fortran source-parcel layer.
 
     Args:
         plume: Plume index.
-        layer_depth: Plume-specific source-layer pressure depth [hPa].
         error: Input column error codes by plume.
         source_level: Input zero-based updraft origin by plume.
         ocean_fraction: Input ocean fraction.
         pressure: Input model-level pressure [hPa], bottom to top.
-        cloud_chemistry: Input cloud-level tracer mixing ratios.
-        boundary: Output source-parcel mixing ratio for each tracer.
+        cloud_chemistry: Input cloud-level mixing ratio for one tracer.
+        boundary: Output source-parcel mixing ratio for one tracer.
     """
-    from __externals__ import AVE_LAYER_DP, AVE_LAYER_MD, AVE_LAYER_SH, BC_METH, NUMBER_OF_TRACERS, k_end
+    from __externals__ import AVE_LAYER_DP, AVE_LAYER_MD, AVE_LAYER_SH, BC_METH, k_end
 
     with computation(FORWARD), interval(0, 1):
         if plume == constants.DEEP:
@@ -77,50 +77,7 @@ def _tracer_cloud_boundary(
 
         if error[0, 0][plume] == 0:
             source = source_level[0, 0][plume]
-            species = 0
-            while species < NUMBER_OF_TRACERS:
-                average = 0.0
-                if BC_METH == 0:
-                    count = min(source + 1, 3)
-                    level = 0
-                    while level < count:
-                        average = average + cloud_chemistry.at(K=source - level, ddim=[species])
-                        level += 1
-                    average = average / count
-                else:
-                    depth = layer_depth * ((1.0 - ocean_fraction) + ocean_fraction * 0.3)
-                    source_pressure = pressure.at(K=source)
-                    begin_target = source_pressure + 0.5 * depth
-                    end_target = source_pressure - 0.5 * depth
-                    begin = 0
-                    end = 0
-                    level = 1
-                    while level <= k_end - 1:
-                        if abs(pressure.at(K=level) - begin_target) < abs(pressure.at(K=begin) - begin_target):
-                            begin = level
-                        if abs(pressure.at(K=level) - end_target) < abs(pressure.at(K=end) - end_target):
-                            end = level
-                        level += 1
-                    if begin >= end:
-                        average = cloud_chemistry.at(K=source, ddim=[species])
-                    else:
-                        total_pressure = 1.0e-6
-                        level = begin
-                        searching = True
-                        while level <= k_end - 1 and searching:
-                            dp = -(pressure.at(K=level + 1) - pressure.at(K=level))
-                            if total_pressure + dp <= depth:
-                                total_pressure = total_pressure + dp
-                                average = average + cloud_chemistry.at(K=level, ddim=[species]) * dp
-                                level += 1
-                            else:
-                                dp = depth - total_pressure
-                                total_pressure = total_pressure + dp
-                                average = average + cloud_chemistry.at(K=level, ddim=[species]) * dp
-                                searching = False
-                        average = average / total_pressure
-                boundary[0, 0][species] = average
-                species += 1
+            boundary = get_cloud_bc(cloud_chemistry, pressure, pressure, source, ocean_fraction, BC_METH, layer_depth, k_end, 0.0, False)
 
 
 def _tracer_updraft(
@@ -384,59 +341,30 @@ def _tracer_implicit_coefficients(
                 species += 1
 
 
-def _tracer_implicit_solve(
+def _tracer_implicit_tendency(
     plume: Int,
     error: IntFieldIJPlume,
     cloud_top: IntFieldIJPlume,
-    lower: FloatField,
-    diagonal: FloatField,
-    upper: FloatField,
-    factor: FloatField,
     rhs: FloatField_ConvectionTracers,
     chemistry: FloatField_ConvectionTracers,
     tendency: FloatField_ConvectionTracers,
 ) -> None:
-    """Solve the shared tridiagonal matrix for each tracer species.
+    """Convert solved tracer profiles to implicit transport tendencies.
 
     Args:
         plume: Deep or congestus plume index.
         error: Input column error codes by plume.
         cloud_top: Input zero-based cloud top by plume.
-        lower: Input lower diagonal.
-        diagonal: Input main diagonal.
-        upper: Input upper diagonal.
-        factor: Output forward-elimination factor.
-        rhs: Input/output tracer right-hand sides and solutions.
+        rhs: Input solved tracer profiles.
         chemistry: Input environmental tracer mixing ratios.
         tendency: Output implicit transport tendencies.
     """
     from __externals__ import DTIME, NUMBER_OF_TRACERS
 
-    with computation(FORWARD), interval(0, 1):
-        if error[0, 0][plume] == 0:
-            factor = 0.0
-            if cloud_top[0, 0][plume] > 0:
-                factor = -upper / diagonal
-            species = 0
-            while species < NUMBER_OF_TRACERS:
-                rhs[0, 0, 0][species] = rhs[0, 0, 0][species] / diagonal
-                species += 1
-    with computation(FORWARD), interval(1, -1):
-        if error[0, 0][plume] == 0 and K <= cloud_top[0, 0][plume]:
-            inverse = 1.0 / (diagonal + lower * factor[0, 0, -1])
-            factor = 0.0
-            if K < cloud_top[0, 0][plume]:
-                factor = -upper * inverse
-            species = 0
-            while species < NUMBER_OF_TRACERS:
-                rhs[0, 0, 0][species] = inverse * (rhs[0, 0, 0][species] - lower * rhs[0, 0, -1][species])
-                species += 1
-    with computation(BACKWARD), interval(0, -1):
+    with computation(PARALLEL), interval(0, -1):
         if error[0, 0][plume] == 0 and K <= cloud_top[0, 0][plume]:
             species = 0
             while species < NUMBER_OF_TRACERS:
-                if K < cloud_top[0, 0][plume]:
-                    rhs[0, 0, 0][species] = rhs[0, 0, 0][species] + factor * rhs[0, 0, 1][species]
                 tendency[0, 0, 0][species] = (rhs[0, 0, 0][species] - chemistry[0, 0, 0][species]) / DTIME
                 species += 1
 
@@ -633,7 +561,6 @@ class ChemistryTransport(NDSLRuntime):
             func=_tracer_cloud_boundary,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={
-                "NUMBER_OF_TRACERS": number_of_tracers,
                 "BC_METH": config.BC_METH,
                 "AVE_LAYER_DP": config.AVE_LAYER_DP,
                 "AVE_LAYER_MD": config.AVE_LAYER_MD,
@@ -661,8 +588,9 @@ class ChemistryTransport(NDSLRuntime):
                 "USE_TRACER_SCAVEN": config.USE_TRACER_SCAVEN,
             },
         )
-        self._tracer_implicit_solve = stencil_factory.from_dims_halo(
-            func=_tracer_implicit_solve,
+        self._tridiag = stencil_factory.from_dims_halo(func=tridiag, compute_dims=[I_DIM, J_DIM, K_DIM])
+        self._tracer_implicit_tendency = stencil_factory.from_dims_halo(
+            func=_tracer_implicit_tendency,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"NUMBER_OF_TRACERS": number_of_tracers, "DTIME": config.DTIME},
         )
@@ -754,7 +682,10 @@ class ChemistryTransport(NDSLRuntime):
         # 8.1 Atmospheric Composition / Tracer Transport
         self._tracer_cloud_levels(plume, error, chemistry, self._locals.cloud)
 
-        self._tracer_cloud_boundary(plume, error, source_level, ocean_fraction, pressure, self._locals.cloud, self._locals.boundary)
+        for tracer in range(self._config.NUMBER_OF_TRACERS):
+            self._tracer_cloud_boundary(
+                plume, error, source_level, ocean_fraction, pressure, self._locals.cloud[:, :, :, tracer], self._locals.boundary[:, :, tracer]
+            )
 
         self._tracer_updraft(
             plume,
@@ -821,8 +752,8 @@ class ChemistryTransport(NDSLRuntime):
             self._locals.rhs,
         )
 
-        if plume == constants.DEEP:
-            self._tracer_implicit_solve(
+        for tracer in range(self._config.NUMBER_OF_TRACERS):
+            self._tridiag(
                 plume,
                 error,
                 cloud_top,
@@ -830,6 +761,14 @@ class ChemistryTransport(NDSLRuntime):
                 self._locals.diagonal,
                 self._locals.upper,
                 self._locals.factor,
+                self._locals.rhs[:, :, :, tracer],
+            )
+
+        if plume == constants.DEEP:
+            self._tracer_implicit_tendency(
+                plume,
+                error,
+                cloud_top,
                 self._locals.rhs,
                 chemistry,
                 tendency_deep,
@@ -851,14 +790,10 @@ class ChemistryTransport(NDSLRuntime):
             )
 
         else:
-            self._tracer_implicit_solve(
+            self._tracer_implicit_tendency(
                 plume,
                 error,
                 cloud_top,
-                self._locals.lower,
-                self._locals.diagonal,
-                self._locals.upper,
-                self._locals.factor,
                 self._locals.rhs,
                 chemistry,
                 tendency_mid,

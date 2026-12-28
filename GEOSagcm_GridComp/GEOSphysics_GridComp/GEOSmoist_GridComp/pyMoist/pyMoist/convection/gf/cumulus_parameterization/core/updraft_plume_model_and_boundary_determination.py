@@ -9,7 +9,15 @@ from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
-from pyMoist.convection.gf.cumulus_parameterization.core.shared import get_cloud_bc, mass_flux_peak, source_moist_static_energy
+from pyMoist.convection.gf.cumulus_parameterization.core.shared import (
+    cloud_buoyancy,
+    get_cloud_bc,
+    get_delmix_offset,
+    mass_flux_beta_alpha,
+    mass_flux_beta_pdf,
+    mass_flux_peak,
+    source_moist_static_energy,
+)
 from pyMoist.convection.gf.cumulus_parameterization.core.updraft_moisture import (
     finalize_updraft_moisture,
     first_guess_velocity,
@@ -565,7 +573,7 @@ def _mass_flux_parameters(
             else:
                 closest = min(max(origin_level[0, 0][plume], closest), top)
                 ratio = float(closest + 1) / float(top + 2)
-                alpha = 1.0 + (beta - 1.0) * ratio / (1.0 - ratio)
+                alpha = mass_flux_beta_alpha(ratio, beta)
 
 
 def _mass_flux_initial(
@@ -593,7 +601,7 @@ def _mass_flux_initial(
         if error_code[0, 0][plume] == 0:
             if (plume == constants.SHALLOW and K >= 1 or plume != constants.SHALLOW and K >= lcl[0, 0][plume] - 1) and K <= cloud_top[0, 0][plume]:
                 ratio = float(K + 1) / float(cloud_top[0, 0][plume] + 2)
-                mass_flux = ratio ** (alpha - 1.0) * (1.0 - ratio) ** (beta - 1.0)
+                mass_flux = mass_flux_beta_pdf(ratio, alpha, beta)
 
     with computation(BACKWARD), interval(1, -1):
         if plume != constants.SHALLOW and error_code[0, 0][plume] == 0 and K <= lcl[0, 0][plume]:
@@ -996,10 +1004,7 @@ def _updraft_buoyancy(
     with computation(PARALLEL), interval(...):
         buoyancy = 0.0
         if error_code[0, 0][plume] == 0:
-            if K <= lcl[0, 0][plume]:
-                buoyancy = forced_cloud_energy - forced_environment_energy
-            elif K <= cloud_top[0, 0][plume] + 1:
-                buoyancy = forced_cloud_energy - forced_saturated_energy
+            buoyancy = cloud_buoyancy(lcl[0, 0][plume], cloud_top[0, 0][plume], forced_cloud_energy, forced_environment_energy, forced_saturated_energy)
 
 
 def _store_updraft_profiles(
@@ -1118,16 +1123,7 @@ def _subcloud_energy_offset(
     with computation(FORWARD), interval(0, 1):
         energy_offset = 0.0
         if plume == constants.SHALLOW and USE_LINEAR_SUBCL_MF == 1 and error_code[0, 0][plume] == 0:
-            initial_energy = updraft_energy.at(K=0)
-            pressure_sum = 0.0
-            energy_sum = 0.0
-            level = 0
-            while level <= start_level:
-                pressure_depth = pressure.at(K=level + 1) - pressure.at(K=level)
-                pressure_sum = pressure_sum + pressure_depth
-                energy_sum = energy_sum + pressure_depth * cloud_energy.at(K=level)
-                level += 1
-            energy_offset = abs(initial_energy - energy_sum / (pressure_sum + 1.0e-12))
+            energy_offset = get_delmix_offset(pressure, cloud_energy, updraft_energy.at(K=0), start_level)
 
 
 def _apply_subcloud_energy_offset(

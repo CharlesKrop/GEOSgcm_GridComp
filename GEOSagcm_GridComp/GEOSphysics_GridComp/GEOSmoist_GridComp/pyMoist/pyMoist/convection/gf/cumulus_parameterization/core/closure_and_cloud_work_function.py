@@ -7,6 +7,7 @@ from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
+from pyMoist.convection.gf.cumulus_parameterization.core.shared import cloud_work
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, IntFieldIJPlume
 
 
@@ -64,43 +65,17 @@ def _cloud_work_and_inhibition(
         inhibition = 0.0
         forced_inhibition = 0.0
         if error[0, 0][plume] == 0:
-            level = cloud_base[0, 0][plume]
+            base = cloud_base[0, 0][plume]
             top = cloud_top[0, 0][plume]
-            while level <= top:
-                dz = height.at(K=level + 1) - height.at(K=level)
-                a1 = mass_flux.at(K=level) * (GRAV / (CP * temperature.at(K=level))) * buoyancy.at(K=level) / (1.0 + gamma.at(K=level))
-                a2 = mass_flux.at(K=level + 1) * (GRAV / (CP * temperature.at(K=level + 1))) * buoyancy.at(K=level + 1) / (1.0 + gamma.at(K=level + 1))
-                work += 0.5 * (a1 + a2) * dz
-                dz = forced_height.at(K=level + 1) - forced_height.at(K=level)
-                a1 = forced_mass_flux.at(K=level) * (GRAV / (CP * forced_temperature.at(K=level))) * forced_buoyancy.at(K=level) / (1.0 + forced_gamma.at(K=level))
-                a2 = (
-                    forced_mass_flux.at(K=level + 1)
-                    * (GRAV / (CP * forced_temperature.at(K=level + 1)))
-                    * forced_buoyancy.at(K=level + 1)
-                    / (1.0 + forced_gamma.at(K=level + 1))
-                )
-                forced_work += 0.5 * (a1 + a2) * dz
-                level += 1
+            work = cloud_work(height, mass_flux, buoyancy, gamma, temperature, base, top + 1, GRAV, CP)
+            forced_work = cloud_work(forced_height, forced_mass_flux, forced_buoyancy, forced_gamma, forced_temperature, base, top + 1, GRAV, CP)
             if forced_work == 0.0:
                 error[0, 0][plume] = 17
         if error[0, 0][plume] == 0:
-            level = updraft_origin[0, 0][plume]
+            origin = updraft_origin[0, 0][plume]
             base = cloud_base[0, 0][plume]
-            while level < base:
-                dz = height.at(K=level + 1) - height.at(K=level)
-                a1 = mass_flux.at(K=level) * (GRAV / (CP * temperature.at(K=level))) * buoyancy.at(K=level) / (1.0 + gamma.at(K=level))
-                a2 = mass_flux.at(K=level + 1) * (GRAV / (CP * temperature.at(K=level + 1))) * buoyancy.at(K=level + 1) / (1.0 + gamma.at(K=level + 1))
-                inhibition += 0.5 * (a1 + a2) * dz
-                dz = forced_height.at(K=level + 1) - forced_height.at(K=level)
-                a1 = forced_mass_flux.at(K=level) * (GRAV / (CP * forced_temperature.at(K=level))) * forced_buoyancy.at(K=level) / (1.0 + forced_gamma.at(K=level))
-                a2 = (
-                    forced_mass_flux.at(K=level + 1)
-                    * (GRAV / (CP * forced_temperature.at(K=level + 1)))
-                    * forced_buoyancy.at(K=level + 1)
-                    / (1.0 + forced_gamma.at(K=level + 1))
-                )
-                forced_inhibition += 0.5 * (a1 + a2) * dz
-                level += 1
+            inhibition = cloud_work(height, mass_flux, buoyancy, gamma, temperature, origin, base, GRAV, CP)
+            forced_inhibition = cloud_work(forced_height, forced_mass_flux, forced_buoyancy, forced_gamma, forced_temperature, origin, base, GRAV, CP)
             if DICYCLE > 1 and inhibition + 0.5 * velocity_scale**2 < 0.0:
                 error[0, 0][plume] = 19
 

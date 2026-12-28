@@ -2,7 +2,7 @@ import dataclasses
 
 from ndsl import Local, LocalState, NDSLRuntime, QuantityFactory, StencilFactory
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.gt4py import BACKWARD, FORWARD, PARALLEL, K, computation, interval
+from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, computation, interval
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.constants import MAPL_GRAV
@@ -10,7 +10,7 @@ from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
 from pyMoist.convection.gf.cumulus_parameterization.core.scheme_parameters_and_initialization import FloatFieldIJEnsemble
-from pyMoist.convection.gf.cumulus_parameterization.core.shared import cup_env, cup_env_clev, get_cloud_bc
+from pyMoist.convection.gf.cumulus_parameterization.core.shared import cloud_buoyancy, cloud_work, cup_env, cup_env_clev, get_cloud_bc, tridiag
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 
 
@@ -20,7 +20,10 @@ class EnvironmentalFeedbackLocals(LocalState):
 
     rhs_u: Local = dataclasses.field(metadata={"name": "feedback_rhs_u", "dims": [I_DIM, J_DIM, K_DIM], "units": "m s-1", "dtype": Float})
     rhs_v: Local = dataclasses.field(metadata={"name": "feedback_rhs_v", "dims": [I_DIM, J_DIM, K_DIM], "units": "m s-1", "dtype": Float})
+    lower: Local = dataclasses.field(metadata={"name": "feedback_lower", "dims": [I_DIM, J_DIM, K_DIM], "units": "1", "dtype": Float})
+    diagonal: Local = dataclasses.field(metadata={"name": "feedback_diagonal", "dims": [I_DIM, J_DIM, K_DIM], "units": "1", "dtype": Float})
     upper: Local = dataclasses.field(metadata={"name": "feedback_upper", "dims": [I_DIM, J_DIM, K_DIM], "units": "1", "dtype": Float})
+    factor: Local = dataclasses.field(metadata={"name": "feedback_factor", "dims": [I_DIM, J_DIM, K_DIM], "units": "1", "dtype": Float})
 
 
 def _downdraft_efficiency(
@@ -261,7 +264,7 @@ def _explicit_feedbacks(
             tendency_vapor = tendency_vapor + subsidence_vapor
 
 
-def _implicit_momentum(
+def _implicit_momentum_coefficients(
     plume: Int,
     error: IntFieldIJPlume,
     cloud_top: IntFieldIJPlume,
@@ -278,11 +281,11 @@ def _implicit_momentum(
     v: FloatField,
     rhs_u: FloatField,
     rhs_v: FloatField,
+    lower: FloatField,
+    diagonal: FloatField,
     upper: FloatField,
-    tendency_u: FloatField,
-    tendency_v: FloatField,
 ) -> None:
-    """Solve the implicit tridiagonal environmental momentum equations.
+    """Build the implicit tridiagonal environmental momentum equations.
 
     Args:
         plume: Plume index.
@@ -299,19 +302,21 @@ def _implicit_momentum(
         downdraft_v: Input downdraft meridional wind [m s-1].
         u: Input model-level zonal wind [m s-1].
         v: Input model-level meridional wind [m s-1].
-        rhs_u: Output tridiagonal solution scratch [m s-1].
-        rhs_v: Output tridiagonal solution scratch [m s-1].
-        upper: Output modified upper-diagonal scratch.
-        tendency_u: Input/output normalized zonal wind tendency.
-        tendency_v: Input/output normalized meridional wind tendency.
+        rhs_u: Output zonal wind right-hand side [m s-1].
+        rhs_v: Output meridional wind right-hand side [m s-1].
+        lower: Output lower diagonal.
+        diagonal: Output main diagonal.
+        upper: Output upper diagonal.
     """
     from __externals__ import ALP1, DTIME, GRAV
 
     with computation(PARALLEL), interval(...):
         rhs_u = 0.0
         rhs_v = 0.0
+        lower = 0.0
+        diagonal = 0.0
         upper = 0.0
-    with computation(FORWARD), interval(0, -1):
+    with computation(PARALLEL), interval(0, -1):
         if error[0, 0][plume] == 0 and K <= cloud_top[0, 0][plume]:
             efficiency = efficiency_by_plume[0, 0][plume]
             dp = 100.0 * (pressure - pressure[0, 0, 1])
@@ -320,11 +325,9 @@ def _implicit_momentum(
             fm = 0.5 * (environment_flux - abs(environment_flux))
             fp_next = 0.5 * (environment_flux[0, 0, 1] + abs(environment_flux[0, 0, 1]))
             fm_next = 0.5 * (environment_flux[0, 0, 1] - abs(environment_flux[0, 0, 1]))
-            a = ALP1 * beta * fm
-            b = 1.0 + ALP1 * beta * (fp - fm_next)
-            c = -ALP1 * beta * fp_next
-            if K == cloud_top[0, 0][plume]:
-                c = 0.0
+            lower = ALP1 * beta * fm
+            diagonal = 1.0 + ALP1 * beta * (fp - fm_next)
+            upper = -ALP1 * beta * fp_next
             prev_u = u.at(K=max(0, K - 1))
             prev_v = v.at(K=max(0, K - 1))
             rhs_u = (
@@ -339,19 +342,34 @@ def _implicit_momentum(
                 + (downdraft_flux[0, 0, 1][plume] * downdraft_v[0, 0, 1] - downdraft_flux[0, 0, 0][plume] * downdraft_v) * beta * efficiency
                 + (1.0 - ALP1) * beta * (-fm * prev_v + (fm_next - fp) * v + fp_next * v[0, 0, 1])
             )
-            if K == 0:
-                upper = -c / b
-                rhs_u = rhs_u / b
-                rhs_v = rhs_v / b
-            else:
-                inverse = 1.0 / (b + a * upper.at(K=K - 1))
-                upper = -c * inverse
-                rhs_u = inverse * (rhs_u - a * rhs_u.at(K=K - 1))
-                rhs_v = inverse * (rhs_v - a * rhs_v.at(K=K - 1))
-    with computation(BACKWARD), interval(0, -1):
-        if error[0, 0][plume] == 0 and K < cloud_top[0, 0][plume]:
-            rhs_u = rhs_u + upper * rhs_u[0, 0, 1]
-            rhs_v = rhs_v + upper * rhs_v[0, 0, 1]
+
+
+def _implicit_momentum_tendency(
+    plume: Int,
+    error: IntFieldIJPlume,
+    cloud_top: IntFieldIJPlume,
+    u: FloatField,
+    v: FloatField,
+    rhs_u: FloatField,
+    rhs_v: FloatField,
+    tendency_u: FloatField,
+    tendency_v: FloatField,
+) -> None:
+    """Convert solved momentum profiles to normalized tendencies.
+
+    Args:
+        plume: Plume index.
+        error: Input error codes by plume.
+        cloud_top: Input zero-based cloud top by plume.
+        u: Input model-level zonal wind [m s-1].
+        v: Input model-level meridional wind [m s-1].
+        rhs_u: Input solved zonal wind profile [m s-1].
+        rhs_v: Input solved meridional wind profile [m s-1].
+        tendency_u: Input/output normalized zonal wind tendency.
+        tendency_v: Input/output normalized meridional wind tendency.
+    """
+    from __externals__ import DTIME
+
     with computation(PARALLEL), interval(0, -1):
         if error[0, 0][plume] == 0 and K <= cloud_top[0, 0][plume]:
             tendency_u = (rhs_u - u) / DTIME
@@ -573,19 +591,11 @@ def _modified_cloud_work(
     with computation(PARALLEL), interval(...):
         buoyancy = 0.0
         if error[0, 0][plume] == 0:
-            if K <= lcl[0, 0][plume]:
-                buoyancy = cloud_energy - environment_energy
-            elif K <= cloud_top[0, 0][plume] + 1:
-                buoyancy = cloud_energy - saturated_energy
+            buoyancy = cloud_buoyancy(lcl[0, 0][plume], cloud_top[0, 0][plume], cloud_energy, environment_energy, saturated_energy)
     with computation(FORWARD), interval(0, 1):
         work = 0.0
         if error[0, 0][plume] == 0:
-            level = cloud_base[0, 0][plume]
-            while level <= cloud_top[0, 0][plume]:
-                first = mass_flux.at(K=level) * (GRAV / (CP * temperature.at(K=level))) * buoyancy.at(K=level) / (1.0 + gamma.at(K=level))
-                second = mass_flux.at(K=level + 1) * (GRAV / (CP * temperature.at(K=level + 1))) * buoyancy.at(K=level + 1) / (1.0 + gamma.at(K=level + 1))
-                work = work + 0.5 * (first + second) * (height.at(K=level + 1) - height.at(K=level))
-                level += 1
+            work = cloud_work(height, mass_flux, buoyancy, gamma, temperature, cloud_base[0, 0][plume], cloud_top[0, 0][plume] + 1, GRAV, CP)
 
 
 def _precipitation_ensemble(
@@ -847,10 +857,14 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"ALP1": config.ALP1, "GRAV": MAPL_GRAV, "XLF": constants.XLF},
         )
-        self._implicit_momentum = stencil_factory.from_dims_halo(
-            func=_implicit_momentum,
+        self._implicit_momentum_coefficients = stencil_factory.from_dims_halo(
+            func=_implicit_momentum_coefficients,
             compute_dims=[I_DIM, J_DIM, K_DIM],
             externals={"ALP1": config.ALP1, "DTIME": config.DTIME, "GRAV": MAPL_GRAV},
+        )
+        self._tridiag = stencil_factory.from_dims_halo(func=tridiag, compute_dims=[I_DIM, J_DIM, K_DIM])
+        self._implicit_momentum_tendency = stencil_factory.from_dims_halo(
+            func=_implicit_momentum_tendency, compute_dims=[I_DIM, J_DIM, K_DIM], externals={"DTIME": config.DTIME}
         )
         self._update_environment = stencil_factory.from_dims_halo(
             func=_update_environment,
@@ -1096,7 +1110,7 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
             subsidence_vapor,
         )
         if self._config.ALP1 > 0.0:
-            self._implicit_momentum(
+            self._implicit_momentum_coefficients(
                 plume,
                 error,
                 cloud_top,
@@ -1113,10 +1127,13 @@ class EnvironmentalFeedbacksAndMassConservation(NDSLRuntime):
                 v,
                 self._locals.rhs_u,
                 self._locals.rhs_v,
+                self._locals.lower,
+                self._locals.diagonal,
                 self._locals.upper,
-                tendency_u,
-                tendency_v,
             )
+            self._tridiag(plume, error, cloud_top, self._locals.lower, self._locals.diagonal, self._locals.upper, self._locals.factor, self._locals.rhs_u)
+            self._tridiag(plume, error, cloud_top, self._locals.lower, self._locals.diagonal, self._locals.upper, self._locals.factor, self._locals.rhs_v)
+            self._implicit_momentum_tendency(plume, error, cloud_top, u, v, self._locals.rhs_u, self._locals.rhs_v, tendency_u, tendency_v)
         self._update_environment(
             plume,
             error,

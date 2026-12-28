@@ -1,10 +1,11 @@
 """Operations shared by the GF2020 plume core sections."""
 
-from ndsl.dsl.gt4py import BACKWARD, FORWARD, PARALLEL, computation, exp, function, interval, log
+from ndsl.dsl.gt4py import BACKWARD, FORWARD, PARALLEL, K, computation, exp, function, interval, log
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import IntFieldIJPlume
+from pyMoist.shared.cloud_processes import ice_fraction
 
 
 def mass_flux_peak(
@@ -30,6 +31,192 @@ def mass_flux_peak(
                 maximum = mass_flux.at(K=level)
                 peak = level
             level = level + 1
+
+
+@function
+def fract_liq_f(temperature: Float, convection_fraction: Float, surface_type: Float, frac_modis: Int, ice_polynomial: Int) -> Float:
+    """Calculate the condensate liquid fraction as in Fortran ``fract_liq_f``.
+
+    Args:
+        temperature: Temperature [K].
+        convection_fraction: Convective cloud fraction.
+        surface_type: Surface category.
+        frac_modis: Selector for the macrophysics ice-fraction curve.
+        ice_polynomial: Ice-fraction parameterization selector.
+
+    Returns:
+        Liquid fraction of condensate.
+    """
+    fraction = min(1.0, (max(0.0, temperature - 235.16) / (273.16 - 235.16)) ** 2)
+    if frac_modis == 1:
+        fraction = 1.0 - ice_fraction(temperature, convection_fraction, surface_type, ice_polynomial)
+    return fraction
+
+
+@function
+def mass_flux_beta_alpha(ratio: Float, beta: Float) -> Float:
+    """Calculate the beta-PDF shape parameter used by ``get_zu_zd_pdf``.
+
+    Args:
+        ratio: Normalized level of the PDF maximum.
+        beta: Second beta-PDF shape parameter.
+
+    Returns:
+        First beta-PDF shape parameter.
+    """
+    return 1.0 + (beta - 1.0) * ratio / (1.0 - ratio)
+
+
+@function
+def mass_flux_beta_pdf(ratio: Float, alpha: Float, beta: Float) -> Float:
+    """Evaluate the unnormalized beta PDF used by ``get_zu_zd_pdf``.
+
+    Args:
+        ratio: Normalized vertical level.
+        alpha: First beta-PDF shape parameter.
+        beta: Second beta-PDF shape parameter.
+
+    Returns:
+        Unnormalized mass flux.
+    """
+    return ratio ** (alpha - 1.0) * (1.0 - ratio) ** (beta - 1.0)
+
+
+@function
+def cloud_buoyancy(
+    lcl: Int,
+    cloud_top: Int,
+    cloud_energy: Float,
+    environment_energy: Float,
+    saturated_energy: Float,
+) -> Float:
+    """Calculate updraft energy excess at the current cloud level.
+
+    Args:
+        lcl: Zero-based lifting-condensation level.
+        cloud_top: Zero-based cloud top.
+        cloud_energy: Updraft energy [J kg-1].
+        environment_energy: Environmental energy [J kg-1].
+        saturated_energy: Saturated environmental energy [J kg-1].
+
+    Returns:
+        Updraft energy excess [J kg-1], or zero above the cloud top.
+    """
+    result = 0.0
+    if K <= lcl:
+        result = cloud_energy - environment_energy
+    elif K <= cloud_top + 1:
+        result = cloud_energy - saturated_energy
+    return result
+
+
+@function
+def cloud_work(
+    height: FloatField,
+    mass_flux: FloatField,
+    buoyancy: FloatField,
+    moisture_gamma: FloatField,
+    temperature: FloatField,
+    first_level: Int,
+    end_level: Int,
+    gravity: Float,
+    heat_capacity: Float,
+) -> Float:
+    """Integrate cloud work over levels from first_level up to end_level.
+
+    Args:
+        height: Cloud-level height [m].
+        mass_flux: Normalized updraft mass flux.
+        buoyancy: Updraft energy excess [J kg-1].
+        moisture_gamma: Cloud-level thermodynamic coefficient. The name avoids
+            GT4Py's ``gamma`` builtin during function inlining.
+        temperature: Cloud-level temperature [K].
+        first_level: First zero-based integration level.
+        end_level: Exclusive zero-based integration level.
+        gravity: Gravitational acceleration [m s-2].
+        heat_capacity: Specific heat capacity [J kg-1 K-1].
+
+    Returns:
+        Integrated cloud work [J kg-1].
+    """
+    result = 0.0
+    level = first_level
+    while level < end_level:
+        dz = height.at(K=level + 1) - height.at(K=level)
+        first = mass_flux.at(K=level) * (gravity / (heat_capacity * temperature.at(K=level))) * buoyancy.at(K=level) / (1.0 + moisture_gamma.at(K=level))
+        second = (
+            mass_flux.at(K=level + 1)
+            * (gravity / (heat_capacity * temperature.at(K=level + 1)))
+            * buoyancy.at(K=level + 1)
+            / (1.0 + moisture_gamma.at(K=level + 1))
+        )
+        result += 0.5 * (first + second) * dz
+        level += 1
+    return result
+
+
+def tridiag(
+    plume: Int,
+    error: IntFieldIJPlume,
+    cloud_top: IntFieldIJPlume,
+    lower: FloatField,
+    diagonal: FloatField,
+    upper: FloatField,
+    factor: FloatField,
+    rhs: FloatField,
+) -> None:
+    """Solve a column tridiagonal system as in Fortran ``tridiag``.
+
+    Args:
+        plume: Plume index.
+        error: Input column error codes by plume.
+        cloud_top: Inclusive zero-based last system level by plume.
+        lower: Input lower diagonal.
+        diagonal: Input main diagonal.
+        upper: Input upper diagonal.
+        factor: Output forward-elimination scratch.
+        rhs: Input right-hand side; overwritten by the solution.
+    """
+    with computation(FORWARD), interval(0, 1):
+        if error[0, 0][plume] == 0:
+            factor = 0.0
+            if cloud_top[0, 0][plume] > 0:
+                factor = -upper / diagonal
+            rhs = rhs / diagonal
+    with computation(FORWARD), interval(1, -1):
+        if error[0, 0][plume] == 0 and K <= cloud_top[0, 0][plume]:
+            inverse = 1.0 / (diagonal + lower * factor[0, 0, -1])
+            factor = 0.0
+            if K < cloud_top[0, 0][plume]:
+                factor = -upper * inverse
+            rhs = inverse * (rhs - lower * rhs[0, 0, -1])
+    with computation(BACKWARD), interval(0, -1):
+        if error[0, 0][plume] == 0 and K < cloud_top[0, 0][plume]:
+            rhs = rhs + factor * rhs[0, 0, 1]
+
+
+@function
+def get_delmix_offset(pressure: FloatField, environment: FloatField, initial_value: Float, last_level: Int) -> Float:
+    """Calculate the offset used by Fortran ``get_delmix``.
+
+    Args:
+        pressure: Model-level pressure [hPa].
+        environment: Cloud-level environmental profile.
+        initial_value: Updraft value at the first level.
+        last_level: Inclusive zero-based subcloud upper level.
+
+    Returns:
+        Absolute offset from the pressure-weighted environmental average.
+    """
+    pressure_sum = 0.0
+    weighted_sum = 0.0
+    level = 0
+    while level <= last_level:
+        dp = pressure.at(K=level + 1) - pressure.at(K=level)
+        pressure_sum = pressure_sum + dp
+        weighted_sum = weighted_sum + dp * environment.at(K=level)
+        level += 1
+    return abs(initial_value - weighted_sum / (pressure_sum + 1.0e-12))
 
 
 @function

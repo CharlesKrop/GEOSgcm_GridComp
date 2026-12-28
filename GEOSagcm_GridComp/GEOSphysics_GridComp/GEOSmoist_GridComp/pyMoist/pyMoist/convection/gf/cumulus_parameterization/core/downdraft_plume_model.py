@@ -7,7 +7,7 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ, Int, IntFieldIJ
 
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
-from pyMoist.convection.gf.cumulus_parameterization.core.shared import mass_flux_peak
+from pyMoist.convection.gf.cumulus_parameterization.core.shared import mass_flux_beta_alpha, mass_flux_beta_pdf, mass_flux_peak
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 
 
@@ -195,7 +195,7 @@ def _downdraft_pdf_parameters(
                 else:
                     beta = 6.5
                 ratio = float(closest + 1) / float(source + 2)
-                alpha = 1.0 + (beta - 1.0) * ratio / (1.0 - ratio)
+                alpha = mass_flux_beta_alpha(ratio, beta)
 
 
 def _downdraft_pdf(
@@ -226,7 +226,7 @@ def _downdraft_pdf(
             flux = 0.0
             if plume != constants.SHALLOW and K >= 1 and K <= min(downdraft_origin[0, 0][plume] + 1, k_end - 1):
                 ratio = float(K + 1) / float(downdraft_origin[0, 0][plume] + 2)
-                flux = ratio ** (alpha - 1.0) * (1.0 - ratio) ** (beta - 1.0)
+                flux = mass_flux_beta_pdf(ratio, alpha, beta)
 
 
 def _smooth_downdraft_pdf(plume: Int, valid: IntFieldIJ, peak: IntFieldIJ, flux: FloatField, smooth: FloatField) -> None:

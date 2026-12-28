@@ -9,9 +9,8 @@ from pyMoist.constants import MAPL_GRAV
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization import constants
 from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
-from pyMoist.convection.gf.cumulus_parameterization.core.shared import cup_env, cup_env_clev
+from pyMoist.convection.gf.cumulus_parameterization.core.shared import cup_env, cup_env_clev, fract_liq_f
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldPlume, IntFieldIJPlume
-from pyMoist.shared.cloud_processes import ice_fraction
 
 
 @dataclasses.dataclass
@@ -92,14 +91,10 @@ def _partition_liquid_ice(
 
     with computation(PARALLEL), interval(...):
         t_0 = 273.16
-        t_ice = 235.16
         delta_t = 3.0
     with computation(PARALLEL), interval(0, -1):
         if error_code[0, 0][plume] == 0:
-            if FRAC_MODIS == 1:
-                liquid_fraction = 1.0 - ice_fraction(temperature, convection_fraction, surface_type, ICE_POLYNOMIAL)
-            else:
-                liquid_fraction = min(1.0, (max(0.0, temperature - t_ice) / (t_0 - t_ice)) ** 2)
+            liquid_fraction = fract_liq_f(temperature, convection_fraction, surface_type, FRAC_MODIS, ICE_POLYNOMIAL)
             if temperature <= t_0 - delta_t:
                 melting_layer = 0.0
             elif temperature < t_0 + delta_t and temperature > t_0 - delta_t:

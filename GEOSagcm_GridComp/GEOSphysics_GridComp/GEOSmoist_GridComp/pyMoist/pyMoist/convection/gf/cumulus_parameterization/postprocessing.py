@@ -328,7 +328,7 @@ def _plume_profiles(
         host_updraft_fraction: Input/output updraft area fraction.
         esw: Input double-precision MAPL liquid saturation-pressure table.
     """
-    from __externals__ import DTIME, MAPL_EQSAT_REAL32, ZERO_DIFF_VVEL, k_end
+    from __externals__ import DTIME, MAPL_EQSAT_REAL32, MAPL_ESFAC64, ZERO_DIFF_VVEL, k_end
 
     with computation(FORWARD), interval(...):
         if error_code[0, 0][plume] == 0 and K >= k_end - cloud_top[0, 0][plume] - 1:
@@ -342,6 +342,8 @@ def _plume_profiles(
                 esw=esw,
                 t=updraft_t.at(K=k_end - K, ddim=[plume]),
                 p=pressure.at(K=k_end - K),
+                mapl_eqsat_real32=MAPL_EQSAT_REAL32,
+                mapl_esfac64=MAPL_ESFAC64,
             )
             if MAPL_EQSAT_REAL32:
                 qsat32 = float32(qsat) + updraft_liquid.at(K=k_end - K, ddim=[plume]) / 0.033
