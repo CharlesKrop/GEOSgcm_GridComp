@@ -3,7 +3,6 @@ import logging
 
 from mpi4py import MPI
 from ndsl import DaceConfig, DaCeOrchestration, ndsl_log
-from ndsl.dsl.dace.build import set_distributed_caches
 
 
 from gt4py.cartesian.config import build_settings as gt_build_settings  # isort: skip
@@ -16,8 +15,9 @@ class MemorySpace(enum.Enum):
 
 class InterfaceTransferType(enum.Enum):
     CPU_COPY = enum.auto()  # Copies because of layout mismatch
-    CPU_MAP = enum.auto()  # No copy - memory map - same layout
-    CPU_TO_GPU_TO_CPU = enum.auto()
+    CPU_ZERO_COPY = enum.auto()  # No copy - reuse the memory given (case of same layout)
+    GPU_TRANSFER = enum.auto()  # Upload from central RAM to device, then download
+    GPU_MAPPING = enum.auto()  # Paged memory mapped onto GPU memory space (HMM, ATS, ...)
 
 
 class StencilBackendCompilerOverride:
@@ -44,10 +44,11 @@ class StencilBackendCompilerOverride:
         self.no_op = self.config.is_dace_orchestrated() or self.comm.Get_size() == 1
 
         # We abuse the DaCe build system
+        # Dev NOTE: refactor when NDSL exposes a public API for distribute caching and/or reworks it's build system.
         if not self.no_op:
             original_orchestrate = config._orchestrate
             config._orchestrate = DaCeOrchestration.Build
-            set_distributed_caches(config)
+            config._set_distributed_caches(force_build=True)
             config._orchestrate = original_orchestrate
 
         # We remove warnings from the stencils compiling when in critical and/or
@@ -72,9 +73,6 @@ class StencilBackendCompilerOverride:
         if not self.config.do_compile:
             ndsl_log.info(f"Stencil backend read cache on {self.comm.Get_rank()}")
         else:
-            ndsl_log.info(
-                f"Stencil backend was compiled on {self.comm.Get_rank()} \
-                    now waiting for other ranks"
-            )
+            ndsl_log.info(f"Stencil backend was compiled on {self.comm.Get_rank()} now waiting for other ranks")
             self.comm.Barrier()
         ndsl_log.info(f"Rank {self.comm.Get_rank()} ready for execution")
