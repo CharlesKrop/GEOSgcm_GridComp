@@ -251,6 +251,11 @@ def check_config(config: GF2020CumulusParameterizationConfig, gf_config: GFConfi
     Raises:
         NotImplementedError: A requested value is not implemented.
     """
+    if config.triggers.USE_RANDOM_NUM > 1.0e-6:
+        raise NotImplementedError(
+            f"Unsupported cumulus parameterization configuration: USE_RANDOM_NUM={config.triggers.USE_RANDOM_NUM}; random plume perturbations are not implemented."
+        )
+
     values = vars(config.general) | vars(config.physics) | vars(config.triggers) | vars(config.internal)
     values["SHALLOW"] = gf_config.SHALLOW
     values["USE_TRACER_TRANSP"] = gf_config.USE_TRACER_TRANSP
