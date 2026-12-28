@@ -3109,7 +3109,7 @@ end if
      real :: maxaero
      real :: eis_stable, kh_thresh
 
-     !$ser verbatim logical :: DEBUG_SHOCMF = .True.
+     !$ser verbatim logical :: DEBUG_SHOCMF = .False.
 
 #ifdef _CUDA
      type(dim3) :: Grid, Block
@@ -3778,6 +3778,13 @@ end if
     awqi3  = 0.0
 
     IF(DOMF /= 0) then
+      ! $ser verbatim if (DEBUG_SHOCMF) then
+      ! $ser savepoint RUN_EDMF-In
+      ! $ser data PHIS=PHIS Z=Z ZL0=ZL0 PLE=PLE RHOE=RHOE
+      ! $ser data TKESHOC=TKESHOC U=U V=V T=T THL=THL THV=THV Q=Q
+      ! $ser data QLTOT=QLTOT QITOT=QITOT SH=SH EVAP=EVAP 
+      ! $ser data FRLAND=FRLAND ZPBL=ZPBL
+      ! $ser verbatim endif
 
       call RUN_EDMF(1, IM, 1, JM, 1, LM, DT,  &
                     !== Inputs ==
@@ -3949,10 +3956,10 @@ end if
 
          ! $ser verbatim if (DEBUG_SHOCMF) then
          ! $ser savepoint RUN_SHOC-In
-         ! $ser data SH=SH PLE=PLE ZLE=ZLE Z=Z U=U V=V OMEGA=OMEGA T=T Q=Q
+         ! $ser data SH=SH PLE=PLE ZLE=ZLE U=U V=V OMEGA=OMEGA T=T Q=Q
          ! $ser data QITOT=QITOT QLTOT=QLTOT QSTOT=QSTOT QGTOT=QGTOT
-         ! $ser data QRTOT=QRTOT QPI=QPI QPL=QPL FCLD=FCLD WTHV2=WTHV2 BUOYF=BUOYF
-         ! $ser data MFTKE=MFTKE DRYCBLH=DRYCBLH TKESHOC_IN=TKESHOC TKH_IN=TKH(:,:,1:LM)
+         ! $ser data QRTOT=QRTOT FCLD=FCLD WTHV2=WTHV2 BUOYF=BUOYF ISOTROPY_IN=ISOTROPY(:,:,0:LM)
+         ! $ser data MFTKE=MFTKE DRYCBLH=DRYCBLH TKESHOC_IN=TKESHOC TKH_IN=TKH(:,:,0:LM)
          ! $ser verbatim endif
 
         call RUN_SHOC( IM, JM, LM, LM+1, DT,  &
@@ -4000,9 +4007,9 @@ end if
 
          ! $ser verbatim if (DEBUG_SHOCMF) then
          ! $ser savepoint RUN_SHOC-Out
-         ! $ser data TKESHOC=TKESHOC(:,:,1:LM) TKH=TKH(:,:,1:LM) KM=KM(:,:,1:LM) ISOTROPY=ISOTROPY(:,:,1:LM) TKEDISS=TKEDISS
+         ! $ser data TKESHOC=TKESHOC(:,:,1:LM) TKH=TKH(:,:,0:LM) KM=KM(:,:,0:LM) ISOTROPY=ISOTROPY(:,:,0:LM) TKEDISS=TKEDISS
          ! $ser data BRUNTSHOC=BRUNTSHOC RI=RI
-         ! $ser data KH=KH(:,:,1:LM)
+         ! $ser data KH=KH(:,:,0:LM)
          ! $ser verbatim if (associated(TKEDISSx)) then
          ! $ser data TKEDISSx=TKEDISSx
          ! $ser verbatim endif
@@ -4602,9 +4609,9 @@ end if
             do J = 1, JM
                temparray(1:LM+1) = KH(I,J,0:LM)
                do L = LM,2,-1
-                  locmax = maxloc(temparray,1)
-                  minlval = max(0.001,0.0001*maxval(temparray))
-                  if(temparray(locmax-1)<minlval.and.temparray(locmax+1)<minlval) temparray(locmax) = minlval
+                  locmax = maxloc(temparray(1:LM),1)
+                  minlval = max(0.001,0.0001*maxval(temparray(1:LM)))
+                  !if(temparray(locmax-1)<minlval.and.temparray(locmax+1)<minlval) temparray(locmax) = minlval
                enddo
                maxkh = temparray(LM)
                do L = LM-1,2,-1

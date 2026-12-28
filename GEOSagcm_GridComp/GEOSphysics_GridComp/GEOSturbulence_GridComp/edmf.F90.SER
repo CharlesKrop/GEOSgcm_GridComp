@@ -229,7 +229,7 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
        PBLHmin = 100.
 
    !$ser verbatim logical :: DEBUG_EDMF
-   !$ser verbatim DEBUG_EDMF=.True.
+   !$ser verbatim DEBUG_EDMF=.False.
 
    
   !$ser verbatim if (DEBUG_EDMF) then
@@ -246,8 +246,9 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
   !$ser data_buffered Dx=1 pwmax=MFPARAMS%pwmax WCTHRESH=MFPARAMS%WCTHRESH
   !$ser data_buffered Dx=1 UPABUOYDEP=MFPARAMS%UPABUOYDEP ICERAMP=MFPARAMS%ice_ramp
   !$ser data_buffered Dx=1 EntUFac=MFPARAMS%EntUFac PRCPCRIT=MFPARAMS%EntUFac
+  !$ser data_buffered Dx=1 ENTRAIN=MFPARAMS%ENTRAIN ENT0=MFPARAMS%ENT0 STOCHFRAC=MFPARAMS%STOCHFRAC
   !$ser data_buffered Dx=1 WB=MFPARAMS%WB WC=MFPARAMS%WC WA=MFPARAMS%WA
-  !$ser data_buffered Dx=1 MFLIMFAC=MFPARAMS%MFLIMFAC dt=dt
+  !$ser data_buffered Dx=1 MFLIMFAC=MFPARAMS%MFLIMFAC dt=dt IMPLICIT=MFPARAMS%IMPLICIT
   !$ser verbatim enddo
   !$ser verbatim enddo
   !$ser verbatim enddo
@@ -332,14 +333,14 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
    ! Initialize the environmental area. Updraft area will be subtracted below.
    ae3=1.
 
-  !  $ser verbatim if (DEBUG_EDMF) then
-  !  $ser verbatim call ser_set_Dx(ITE,JTE,KTE+1,1)
-  !  $ser verbatim endif
+  !$ser verbatim if (DEBUG_EDMF) then
+  !$ser verbatim call ser_set_Dx(ITE,JTE,KTE+1,1)
+  !$ser verbatim endif
    DO IH=ITS,ITE ! loop over the horizontal dimensions
     DO JH=JTS,JTE
-      ! $ser verbatim if (DEBUG_EDMF) then
-      ! $ser verbatim call ser_set_indices(IH,JH,1,1)
-      ! $ser verbatim endif
+      !$ser verbatim if (DEBUG_EDMF) then
+      !$ser verbatim call ser_set_indices(IH,JH,1,1)
+      !$ser verbatim endif
 
       wthl=wthl2(IH,JH)/mapl_cp
       wqt=wqt2(IH,JH)
@@ -392,6 +393,14 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       ! $ser verbatim enddo
       ! $ser verbatim endif
 
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint Solver-In
+      ! $ser verbatim do k=KTS,KTE
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=2 tmp_solver=tmp wthv=wthv phis=phis(IH,JH)
+      ! $ser verbatim enddo
+      ! $ser verbatim endif
+
       IF (wthv > 0.0 .and. tmp>0.05 .and. phis(IH,JH).lt.3e4) then
       nup2 = MFPARAMS%NUP
       UPW=0.
@@ -417,6 +426,16 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       else ! if mfparams%ET not 2
          L0 = mfparams%L0
       end if
+
+
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint Solver-In
+      ! $ser verbatim do k=KTS,KTE
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=2 ztop=ztop
+      ! $ser data_buffered Dx=2 wthv=wthv tmp_solver=tmp phis=phis(IH,JH)
+      ! $ser verbatim enddo
+      ! $ser verbatim end if
 
       ! $ser savepoint EstimateScaleHeight-Out
       ! $ser verbatim do k=KTS,KTE
@@ -510,8 +529,8 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       ! $ser savepoint FlipVariables-Out
       ! $ser verbatim do k=KTS,KTE
       ! $ser verbatim call ser_set_indices(IH,JH,k,1)
-      ! $ser data_buffered Dx=3 zlo=zlo(k) u=u(k) v=v(k)
-      ! $ser data_buffered Dx=3 thl=thl(k) thv=thv(k) qv=qv(k)
+      ! $ser data_buffered Dx=3 zlo=zlo(k) u_out=u(k) v_out=v(k)
+      ! $ser data_buffered Dx=3 thl_out=thl(k) thv_out=thv(k) qv=qv(k)
       ! $ser data_buffered Dx=3 ql=ql(k) qi=qi(k) 
       ! $ser data_buffered Dx=3 qt=qt(k) dp=dp(k)
       ! $ser verbatim enddo
@@ -523,7 +542,7 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       ! $ser verbatim call ser_set_indices(IH,JH,k,1)
       ! $ser data_buffered Dx=3 ui=ui(k-1)
       ! $ser data_buffered Dx=3 vi=vi(k-1) thli=thli(k-1) qvi=qvi(k-1) 
-      ! $ser data_buffered Dx=3 qli=qli(k-1) qii=qii(k-1) rhoe=rhoe(k-1)
+      ! $ser data_buffered Dx=3 qli=qli(k-1) qii=qii(k-1) rhoe_out=rhoe(k-1)
       ! $ser data_buffered Dx=3 zw=zw(k-1) p=p(k-1) qti=qti(k-1)
       ! $ser verbatim enddo
       ! $ser verbatim endif
@@ -531,6 +550,21 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       !
       ! compute entrainment coefficient
       !
+
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint ComputeEntrainment-In
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim call ser_set_indices(IH,JH,KTS,1)
+      ! $ser data_buffered Dx=2 L0=L0 nup2=NUP2
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 zw=zw(k-1)
+      ! $ser verbatim enddo
+      ! $ser verbatim do k=KTS,KTE
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 thl=thl(k)
+      ! $ser verbatim enddo
+      ! $ser verbatim endif
 
       ! get dz/L0
       do i=1,Nup2
@@ -571,6 +605,19 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       else ! if L0 <= 0
         ENT=0.
       end if
+
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint ComputeEntrainment-Out
+      ! $ser verbatim call ser_set_D4(NUP2)
+      ! $ser verbatim do k=KTS,KTE
+      ! $ser verbatim do i=1,NUP2
+      ! $ser verbatim call ser_set_indices(IH,JH,k,i)
+      ! $ser data_buffered Dx=4 ENT=ENT(k,i) 
+      ! $ser data_buffered Dx=4 ENTi=ENTi(k,i) ENTf=ENTf(k,i)
+      ! $ser verbatim enddo
+      ! $ser verbatim enddo
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim endif
 
 
       ! $ser verbatim if (DEBUG_EDMF) then
@@ -613,8 +660,6 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       ! $ser data_buffered Dx=3 exf=exf(k)
       ! $ser data_buffered Dx=2 wmin=wmin wmax=wmax
       ! $ser verbatim enddo
-
-      ! $ser savepoint SurfaceConditions-Out1
       ! $ser verbatim do k=KTS,KTE+1
       ! $ser verbatim call ser_set_indices(IH,JH,k,1)
       ! $ser data_buffered Dx=3 exfh=exfh(k-1) 
@@ -924,15 +969,15 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       ! $ser verbatim do k=KTS,KTE+1
       ! $ser verbatim do i=1,NUP2
       ! $ser verbatim call ser_set_indices(IH,JH,k,i)
-      ! $ser data_buffered Dx=4 UPW=UPW(k-1,i) UPA=UPA(k-1,i) UPQT=UPQT(k-1,i)
-      ! $ser data_buffered Dx=4 UPTHV=UPTHV(k-1,i) UPTHL=UPTHL(k-1,i) UPU=UPU(k-1,i)
-      ! $ser data_buffered Dx=4 UPV=UPV(k-1,i) UPQL=UPQL(k-1,i) UPQI=UPQI(k-1,i)
+      ! $ser data_buffered Dx=4 UPW_out=UPW(k-1,i) UPA_out=UPA(k-1,i) UPQT_out=UPQT(k-1,i)
+      ! $ser data_buffered Dx=4 UPTHV_out=UPTHV(k-1,i) UPTHL_out=UPTHL(k-1,i) UPU_out=UPU(k-1,i)
+      ! $ser data_buffered Dx=4 UPV_out=UPV(k-1,i) UPQL_out=UPQL(k-1,i) UPQI_out=UPQI(k-1,i)
       ! $ser verbatim enddo
       ! $ser verbatim enddo
       ! $ser verbatim call ser_set_D4(1)
       ! $ser verbatim do k=KTS,KTE
       ! $ser verbatim call ser_set_indices(IH,JH,k,1)
-      ! $ser data_buffered Dx=3 qr=qr(k) qs=qs(k) 
+      ! $ser data_buffered Dx=3 qr_out=qr(k) qs_out=qs(k) 
       ! $ser verbatim enddo
       ! $ser verbatim endif
 
@@ -1220,6 +1265,7 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
   !
   ! computing variables needed for solver
   !
+
       s_aw   = 0.
       s_aws  = 0.
       s_awqv = 0.
@@ -1239,8 +1285,34 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       s_awhl  = 0.
       s_ahlqt = 0.
 
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint ComputeVarsForSolver-In
+      ! $ser verbatim call ser_set_D4(NUP2)
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim do i=1,NUP2
+      ! $ser verbatim call ser_set_indices(IH,JH,k,i)
+      ! $ser data_buffered Dx=4 UPQT=UPQT(k-1,i) UPTHL=UPTHL(k-1,i) UPU=UPU(k-1,i) UPV=UPV(k-1,i)
+      ! $ser data_buffered Dx=4 UPA=UPA(k-1,i) UPW=UPW(k-1,i) UPQL=UPQL(k-1,i) UPQI=UPQI(k-1,i)
+      ! $ser data_buffered Dx=4 UPTHV=UPTHV(k-1,i)
+      ! $ser verbatim enddo
+      ! $ser verbatim enddo
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim do k=KTS,KTE
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=2 nup2=nup2 phis=phis(IH,JH) THV=THV(k) exf=exf(k)
+      ! $ser verbatim enddo
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 QTI=QTI(k-1) s_aw=s_aw(k-1) THLI=THLI(k-1) s_aw2=s_aw2(k-1) s_ahlqt=s_ahlqt(k-1)
+      ! $ser data_buffered Dx=3 s_aw3=s_aw3(k-1) s_aqt2=s_aqt2(k-1) s_aqt3=s_aqt3(k-1) exfh=exfh(k-1)
+      ! $ser data_buffered Dx=3 zw=zw(k-1) QLI=QLI(k-1) QII=QII(k-1) UI=UI(k-1) VI=VI(k-1) mftke=mftke(IH,JH,k-1)
+      ! $ser data_buffered Dx=3 QVI=QVI(k-1)
+      ! $ser verbatim enddo
+      ! $ser verbatim endif
+
       qte = (QTI(:)-SUM(UPA(:,:)*UPQT(:,:),DIM=2))/(1.-SUM(UPA(:,:),DIM=2))
       s_aqt3(:) = (1.-SUM(UPA,DIM=2))*(QTE-QTI)**3
+
 
       DO I=1,NUP2
         DO k=KTS-1,KTE
@@ -1250,7 +1322,7 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
           s_aqt2(K)=s_aqt2(K)+UPA(K,I)*(UPQT(K,I)-QTI(K))*(UPQT(K,I)-QTI(K))
           s_aqt3(K)=s_aqt3(K)+UPA(K,I)*(UPQT(K,I)-QTI(K))**3
           s_ahlqt(K)=s_ahlqt(K)+exfh(k)*UPA(K,I)*(UPQT(K,I)-QTI(K))*(UPTHL(K,i)-THLI(K))
-          ! tmp is dry static energy of updraft, including surface geopotential
+          !tmp is dry static energy of updraft, including surface geopotential
           if (MFPARAMS%IMPLICIT == 1) then
              tmp = mapl_cp*exfh(k)*UPTHL(K,i) + mapl_grav*zw(k) + phis(IH,JH) + mapl_alhl*UPQL(K,i) + UPQI(K,I)*mapl_alhs ! updraft S
           else   ! cp*T - Lv*ql + g*z + g*z0 + Lv*Ql + Ls*Qi
@@ -1290,9 +1362,36 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
         ENDDO
       ENDDO
 
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint ComputeVarsForSolver-Out
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 QTE=qte(k-1)
+      ! $ser data_buffered Dx=3 s_aqt3=s_aqt3(k-1) s_aw=s_aw(k-1) s_aw2=s_aw2(k-1) s_ahlqt=s_ahlqt(k-1)
+      ! $ser data_buffered Dx=3 s_aw3=s_aw3(k-1) s_aqt2=s_aqt2(k-1) s_aqt3=s_aqt3(k-1) mftke=mftke(IH,JH,k-1)
+      ! $ser data_buffered Dx=3 s_aws=s_aws(k-1) s_ahl2=s_ahl2(k-1) s_ahl3=s_ahl3(k-1) s_awhl=s_awhl(k-1)
+      ! $ser data_buffered Dx=3 s_awu=s_awu(k-1) s_awv=s_awv(k-1) s_awqv=s_awqv(k-1) s_awql=s_awql(k-1)
+      ! $ser data_buffered Dx=3 s_awqi=s_awqi(k-1) s_awqt=s_awqt(k-1)
+      ! $ser verbatim enddo
+      ! $ser verbatim do k=KTS,KTE
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 s_buoyf=s_buoyf(k)
+      ! $ser verbatim enddo
+      ! $ser verbatim endif
+
       !
       ! turn around the outputs and fill them in the 3d fields
       !
+
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint FlipOutputs-In
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 moist_a=moist_a(k-1) dry_a=dry_a(k-1)
+      ! $ser verbatim enddo
+      ! $ser verbatim endif
+
       dry_a3(IH,JH,KTS-1:KTE)    = dry_a(KTE:KTS-1:-1)
       moist_a3(IH,JH,KTS-1:KTE)  = moist_a(KTE:KTS-1:-1)
       if (associated(dry_w3))     dry_w3(IH,JH,KTS-1:KTE)     = dry_w(KTE:KTS-1:-1)
@@ -1307,9 +1406,33 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       if (associated(moist_v3))   moist_v3(IH,JH,KTS-1:KTE)   = moist_v(KTE:KTS-1:-1)
       if (associated(moist_qc3))  moist_qc3(IH,JH,KTS-1:KTE)  = moist_qc(KTE:KTS-1:-1)
 
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint FlipOutputs-Out
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 moist_a3=moist_a3(IH,JH,k-1) dry_a3=dry_a3(IH,JH,k-1)
+      ! $ser verbatim enddo
+      ! $ser verbatim endif
+
 
       ! Note values were initialized to zero above.
       ! Ending loop at interface above lowest layer.
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint FlipOutputsForSolver-In
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 s_aw=s_aw(k-1) s_aws=s_aws(k-1)
+      ! $ser data_buffered Dx=3 s_awqv=s_awqv(k-1) s_awql=s_awql(k-1)
+      ! $ser data_buffered Dx=3 s_awqi=s_awqi(k-1) s_awu=s_awu(k-1)
+      ! $ser data_buffered Dx=3 s_awv=s_awv(k-1) dry_a=dry_a(k-1)
+      ! $ser data_buffered Dx=3 moist_a=moist_a(k-1) s_awhl=s_awhl(k-1)
+      ! $ser data_buffered Dx=3 ae3_in=ae3(IH,JH,k-1)
+      ! $ser data_buffered Dx=3 s_awqt=s_awqt(k-1)
+      ! $ser verbatim enddo
+      ! $ser verbatim endif
+
       DO K=KTS-1,KTE-1
         ! outputs - variables needed for solver
         aw3(IH,JH,K)   = s_aw(KTE+KTS-K-1)
@@ -1330,8 +1453,47 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       s_awql(KTS-1) = 0.
       s_awqi(KTS-1) = 0.
 
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint FlipOutputsForSolver-Out
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 aw3=aw3(IH,JH,k-1) aws3=aws3(IH,JH,k-1)
+      ! $ser data_buffered Dx=3 awqv3=awqv3(IH,JH,k-1) awql3=awql3(IH,JH,k-1)
+      ! $ser data_buffered Dx=3 awqi3=awqi3(IH,JH,k-1) awu3=awu3(IH,JH,k-1)
+      ! $ser data_buffered Dx=3 awv3=awv3(IH,JH,k-1) ae3=ae3(IH,JH,k-1)
+      ! $ser data_buffered Dx=3 mfwhl=mfwhl(IH,JH,k-1) mfwqt=mfwqt(IH,JH,k-1)
+      ! $ser data_buffered Dx=3 s_awqv=s_awqv(k-1) s_awql=s_awql(k-1)
+      ! $ser data_buffered Dx=3 s_awqi=s_awqi(k-1)
+      ! $ser verbatim enddo
+      ! $ser verbatim endif
+
 
       ! buoyancy is defined on full levels
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint ComputeEDMFDiagnostics-In
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim do k=KTS,KTE
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 s_buoyf=s_buoyf(k)
+      ! $ser verbatim enddo
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=2 nup2=NUP2
+      ! $ser data_buffered Dx=3 s_aw2=s_aw2(k-1) s_aw3=s_aw3(k-1)
+      ! $ser data_buffered Dx=3 s_ahlqt=s_ahlqt(k-1) moist_a=moist_a(k-1)
+      ! $ser data_buffered Dx=3 s_aqt3=s_aqt3(k-1) s_ahl3=s_ahl3(k-1)
+      ! $ser verbatim enddo
+      ! $ser verbatim call ser_set_D4(NUP2)
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim do i=1,NUP2
+      ! $ser verbatim call ser_set_indices(IH,JH,k,i)
+      ! $ser data_buffered Dx=4 UPA=UPA(k-1,i) UPW=UPW(k-1,i)
+      ! $ser data_buffered Dx=4 UPTHL=UPTHL(k-1,i) UPQT=UPQT(k-1,i)
+      ! $ser verbatim enddo
+      ! $ser verbatim enddo
+      ! $ser verbatim endif
+
       DO k=kts,kte
         buoyf(IH,JH,K)  = s_buoyf(KTE+KTS-K)    ! can be used in SHOC
         mfw2(IH,JH,K)   = 0.5*(s_aw2(KTE+KTS-K-1)+s_aw2(KTE+KTS-K))
@@ -1355,6 +1517,34 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
       if (associated(EDMF_PLUMES_THL)) EDMF_PLUMES_THL(IH,JH,KTS-1:KTE,:) = upthl(KTE:KTS-1:-1,:)
       if (associated(EDMF_PLUMES_QT))  EDMF_PLUMES_QT(IH,JH,KTS-1:KTE,:)  = upqt(KTE:KTS-1:-1,:)
 
+      ! $ser verbatim if (DEBUG_EDMF) then
+      ! $ser savepoint ComputeEDMFDiagnostics-Out
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim do k=KTS,KTE
+      ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+      ! $ser data_buffered Dx=3 buoyf=buoyf(IH,JH,k) mfw2=mfw2(IH,JH,k)
+      ! $ser data_buffered Dx=3 mfw3=mfw3(IH,JH,k) mfhlqt=mfhlqt(IH,JH,k)
+      ! $ser data_buffered Dx=3 mfqt3=mfqt3(IH,JH,k) mfhl3=mfhl3(IH,JH,k)
+      ! $ser verbatim enddo
+      ! $ser verbatim call ser_set_D4(NUP2)
+      ! $ser verbatim do k=KTS,KTE+1
+      ! $ser verbatim do i=1,NUP2
+      ! $ser verbatim call ser_set_indices(IH,JH,k,i)
+      ! $ser data_buffered Dx=4 UPW=UPW(k-1,i) UPTHL=UPTHL(k-1,i) UPQT=UPQT(k-1,i)
+      ! $ser verbatim if (associated(EDMF_PLUMES_W)) then
+      ! $ser data_buffered Dx=4 EDMF_PLUMES_W=EDMF_PLUMES_W(IH,JH,k-1,i)
+      ! $ser verbatim endif
+      ! $ser verbatim if (associated(EDMF_PLUMES_THL)) then
+      ! $ser data_buffered Dx=4 EDMF_PLUMES_THL=EDMF_PLUMES_THL(IH,JH,k-1,i)
+      ! $ser verbatim endif
+      ! $ser verbatim if (associated(EDMF_PLUMES_QT)) then
+      ! $ser data_buffered Dx=4 EDMF_PLUMES_QT=EDMF_PLUMES_QT(IH,JH,k-1,i)
+      ! $ser verbatim endif
+      ! $ser verbatim enddo
+      ! $ser verbatim enddo
+      ! $ser verbatim call ser_set_D4(1)
+      ! $ser verbatim endif
+
      end if  !  IF ( mfdepth>100m)
     END IF   !  IF ( wthv > 0.0 )
 
@@ -1367,8 +1557,6 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
   ! $ser flush_savepoint EstimateScaleHeight-In
   ! $ser flush_savepoint FlipVariables-In
   ! $ser flush_savepoint FlipVariables-In1
-  ! $ser flush_savepoint FlipVariables-Out
-  ! $ser flush_savepoint FlipVariables-Out1
   ! $ser flush_savepoint SurfaceConditions-In
   ! $ser flush_savepoint SurfaceConditions-In1
   ! $ser flush_savepoint SurfaceConditions-Out
@@ -1391,12 +1579,41 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
   ! $ser flush_savepoint RescaleUpdraftProperties-Out
   ! $ser flush_savepoint WriteUpdraftProperties-In
   ! $ser flush_savepoint WriteUpdraftProperties-Out
+  ! $ser flush_savepoint ComputeVarsForSolver-In
+  ! $ser flush_savepoint ComputeVarsForSolver-Out
+  ! $ser flush_savepoint FlipOutputs-In
+  ! $ser flush_savepoint FlipOutputs-Out
+  ! $ser flush_savepoint ComputeEntrainment-In
+  ! $ser flush_savepoint ComputeEntrainment-Out
+  ! $ser flush_savepoint FlipOutputsForSolver-In
+  ! $ser flush_savepoint FlipOutputsForSolver-Out
+  ! $ser flush_savepoint Solver-In
+  ! $ser flush_savepoint Solver2-In
+  ! $ser flush_savepoint RUN_EDMF-Out
+  ! $ser flush_savepoint ComputeEDMFDiagnostics-In
+  ! $ser flush_savepoint ComputeEDMFDiagnostics-Out
   ! $ser verbatim endif
   
 
 
   ! Calculate explicit part of state update for trisolver
   ! Note vertical index is flipped, as in TurbGridComp.
+  ! $ser verbatim if (DEBUG_EDMF) then
+  ! $ser savepoint ComputeExplicitSolverTendencies-In
+  ! $ser verbatim call ser_set_Dx(ITE,JTE,KTE+1,1)
+  ! $ser verbatim do k=KTS,KTE+1
+  ! $ser verbatim do JH=JTS,JTE
+  ! $ser verbatim do IH=ITS,ITE
+  ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+  ! $ser data_buffered Dx=3 pw3=pw3(IH,JH,k-1) rhoe3=rhoe3(IH,JH,k-1)
+  ! $ser data_buffered Dx=3 aws3=aws3(IH,JH,k-1) awqv3=awqv3(IH,JH,k-1)
+  ! $ser data_buffered Dx=3 awql3=awql3(IH,JH,k-1) awqi3=awqi3(IH,JH,k-1)
+  ! $ser data_buffered Dx=3 awu3=awu3(IH,JH,k-1) awv3=awv3(IH,JH,k-1)
+  ! $ser verbatim enddo
+  ! $ser verbatim enddo
+  ! $ser verbatim enddo
+  ! $ser verbatim endif
+
   dmi = mapl_grav * dt / ( pw3(:,:,kts:kte)-pw3(:,:,kts-1:kte-1) )
   YS(:,:,kte)  = -rhoe3(:,:,kte-1) * aws3(:,:,kte-1)
   YQV(:,:,kte) = -rhoe3(:,:,kte-1) * awqv3(:,:,kte-1)
@@ -1418,8 +1635,38 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
   YV(:,:,kts:kte-1)  = ( rhoe3(:,:,kts:kte-1)  *awv3(:,:,kts:kte-1)  &
                         -rhoe3(:,:,kts-1:kte-2)*awv3(:,:,kts-1:kte-2) )
 
+  ! $ser verbatim if (DEBUG_EDMF) then
+  ! $ser savepoint ComputeExplicitSolverTendencies-Out
+  ! $ser verbatim call ser_set_Dx(ITE,JTE,KTE,1)
+  ! $ser verbatim do k=KTS,KTE
+  ! $ser verbatim do JH=JTS,JTE
+  ! $ser verbatim do IH=ITS,ITE
+  ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+  ! $ser data_buffered Dx=3 dmi=dmi(IH,JH,k) YS=YS(IH,JH,k) YQV=YQV(IH,JH,k)
+  ! $ser data_buffered Dx=3 YQL=YQL(IH,JH,k) YQI=YQI(IH,JH,k)
+  ! $ser data_buffered Dx=3 YU=YU(IH,JH,k) YV=YV(IH,JH,k)
+  ! $ser verbatim enddo
+  ! $ser verbatim enddo
+  ! $ser verbatim enddo
+  ! $ser verbatim endif
+
   ! Deal with implied condensation.
   ! Where QI flux diverges and QL flux converges, assume that QI came from QL
+  ! $ser verbatim if (DEBUG_EDMF) then
+  ! $ser savepoint AdjustSolverTendencies-In
+  ! $ser verbatim call ser_set_Dx(ITE,JTE,KTE,1)
+  ! $ser verbatim do k=KTS,KTE
+  ! $ser verbatim do JH=JTS,JTE
+  ! $ser verbatim do IH=ITS,ITE
+  ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+  ! $ser data_buffered Dx=3 dmi=dmi(IH,JH,k) YS=YS(IH,JH,k) YQV=YQV(IH,JH,k)
+  ! $ser data_buffered Dx=3 YQL=YQL(IH,JH,k) YQI=YQI(IH,JH,k)
+  ! $ser data_buffered Dx=3 YU=YU(IH,JH,k) YV=YV(IH,JH,k)
+  ! $ser verbatim enddo
+  ! $ser verbatim enddo
+  ! $ser verbatim enddo
+  ! $ser verbatim endif
+
   where (YQI.lt.0. .and. YQL.gt.0.)
      tmp3d = min(YQL,-YQI)
      YQL = YQL - tmp3d
@@ -1443,6 +1690,21 @@ SUBROUTINE RUN_EDMF(its,ite, jts,jte, kts,kte, dt, & ! Index limits and timestep
   YQI = dmi * YQI
   YU  = dmi * YU
   YV  = dmi * YV
+
+  ! $ser verbatim if (DEBUG_EDMF) then
+  ! $ser savepoint AdjustSolverTendencies-Out
+  ! $ser verbatim call ser_set_Dx(ITE,JTE,KTE,1)
+  ! $ser verbatim do k=KTS,KTE
+  ! $ser verbatim do JH=JTS,JTE
+  ! $ser verbatim do IH=ITS,ITE
+  ! $ser verbatim call ser_set_indices(IH,JH,k,1)
+  ! $ser data_buffered Dx=3 YS=YS(IH,JH,k) YQV=YQV(IH,JH,k)
+  ! $ser data_buffered Dx=3 YQL=YQL(IH,JH,k) YQI=YQI(IH,JH,k)
+  ! $ser data_buffered Dx=3 YU=YU(IH,JH,k) YV=YV(IH,JH,k)
+  ! $ser verbatim enddo
+  ! $ser verbatim enddo
+  ! $ser verbatim enddo
+  ! $ser verbatim endif
   
 END SUBROUTINE run_edmf
 
