@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from ndsl import NDSLRuntime, Quantity, QuantityFactory, State, StencilFactory
+from ndsl import NDSLRuntime, Quantity, QuantityFactory, State, StencilFactory, xumpy
 from ndsl.dsl.gt4py import IJ, IJK
 from ndsl.dsl.typing import Float
 from ndsl.quantity.data_dimensions_field import DataDimensionsField
@@ -132,7 +132,8 @@ class GF2020CumulusParameterization(NDSLRuntime):
             convection_tracers: Host chemistry tracers, required for nonzero
                 tracer transport and matching the configured species count.
         """
-        t_2m_max = Float(state.surface.t_2m.view[:].max().item())
+        max_temperature: Float = xumpy.max(state.surface.t_2m.field)
+        t_2m_max = Float(max_temperature)
         single_column_stop = self._preprocessing._single_column and t_2m_max < 1.0e-6
 
         # prepare for the GF cumulus parameterization core

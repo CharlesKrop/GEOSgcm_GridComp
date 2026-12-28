@@ -613,7 +613,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         # Thermodynamic tendencies are summed in shallow, deep, mid order.
         # Moisture-tendency bounding is not applied because FIX_NEGATIVES is not
         # yet supported.
-        for plume_field, source in (
+        for fields in (
             (locals.plume_t_tendency, locals.source_t),
             (locals.plume_vapor_tendency, locals.source_vapor),
             (locals.plume_condensate_tendency, locals.source_condensate),
@@ -623,23 +623,23 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             (locals.plume_ice_tendency, locals.source_ice),
         ):
             self._aggregate_tendency(
-                plume_tendency=plume_field,
+                plume_tendency=fields[0],
                 vapor_fix=locals.feedback.vapor_fix,
                 do_this_column=locals.do_this_column,
-                source=source,
+                source=fields[1],
             )
 
         # Accumulate momentum transport tendencies in deep, mid, shallow order.
         if self._scheme_config.physics.USE_MOMENTUM_TRANSP > 0:
-            for plume_field, source in (
+            for fields in (
                 (locals.plume_u_tendency, locals.source_u),
                 (locals.plume_v_tendency, locals.source_v),
             ):
                 self._aggregate_momentum(
-                    plume_tendency=plume_field,
+                    plume_tendency=fields[0],
                     vapor_fix=locals.feedback.vapor_fix,
                     do_this_column=locals.do_this_column,
-                    source=source,
+                    source=fields[1],
                 )
 
         # Extract deep and mid precipitation diagnostics for every column.
@@ -651,7 +651,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         )
 
         # Copy the cloud-work, timescale, and lightning diagnostics from the plume loop.
-        for source, output in (
+        for fields in (
             (locals.work_function_0, work_function_0),
             (locals.work_function_1, work_function_1),
             (locals.work_function_boundary_layer, work_function_boundary_layer),
@@ -661,7 +661,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             (locals.timescale_mid, timescale_mid),
             (locals.lightning_density, lightning_density),
         ):
-            self._copy_2d(input=source, output=output)
+            self._copy_2d(input=fields[0], output=fields[1])
 
         # Aggregate tracer tendencies in deep, mid, shallow order.
         if self._config.USE_TRACER_TRANSP == 1:
@@ -703,7 +703,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                 for velocity in (w_deep, w_shallow, w_mid):
                     self._set_value(field=velocity, value=MAPL_UNDEF)
 
-            for plume, enabled, velocity, local_velocity, entrainment in (
+            for profile in (
                 (0, self._config.DEEP, w_deep, locals.w_subgrid_deep, entrainment_deep),
                 (
                     1,
@@ -720,7 +720,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                     entrainment_mid,
                 ),
             ):
-                if enabled == 1:
+                if profile[1] == 1:
                     # Extract plume-specific profiles:
                     # - Sub-grid vertical velocity
                     # - Convective condensate source (kg m-2 s-1)
@@ -733,7 +733,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                     # - Updraft areal fraction
                     # Feedback extends one host layer above the cloud top.
                     self._plume_profiles(
-                        plume=Int(plume),
+                        plume=Int(profile[0]),
                         error_code=locals.error_code,
                         cloud_top=locals.cloud_top_level,
                         base_mass_flux=locals.cloud_base_mass_flux,
@@ -751,9 +751,9 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                         vapor=locals.vapor,
                         dz=locals.dz,
                         air_density=locals.air_density,
-                        local_w_subgrid=local_velocity,
-                        host_w_subgrid=velocity,
-                        host_entrainment=entrainment,
+                        local_w_subgrid=profile[3],
+                        host_w_subgrid=profile[2],
+                        host_entrainment=profile[4],
                         host_condensate_source=condensate_source,
                         host_detrained_mass_flux=detrained_mass_flux,
                         host_base_mass_flux=base_mass_flux,
@@ -771,7 +771,7 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         # Extract each plume's cloud-top pressure, cloud-base mass flux, sigma,
         # and convection code. Convert error codes for host output: 0 becomes 1,
         # values greater than 1 become 0, and the inactive sentinel is retained.
-        for plume, enabled, top, base, sigma, code, updraft in (
+        for profile in (
             (
                 0,
                 self._config.DEEP,
@@ -801,33 +801,33 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             ),
         ):
             self._plume_column_diagnostics(
-                plume=Int(plume),
-                enabled=Int(enabled),
+                plume=Int(profile[0]),
+                enabled=Int(profile[1]),
                 error_code=locals.error_code,
                 cloud_top=locals.cloud_top_level,
                 pressure=locals.p,
                 base_mass_flux=locals.cloud_base_mass_flux,
                 sigma=locals.scale_dependence,
-                host_top_pressure=top,
-                host_base_mass_flux=base,
-                host_sigma=sigma,
-                host_code=code,
+                host_top_pressure=profile[2],
+                host_base_mass_flux=profile[3],
+                host_sigma=profile[4],
+                host_code=profile[5],
             )
-            if enabled == 1:
+            if profile[1] == 1:
                 self._extract_plume_profiles(
-                    plume=Int(plume),
+                    plume=Int(profile[0]),
                     error_code=locals.error_code,
                     base_mass_flux=locals.cloud_base_mass_flux,
                     downdraft_efficiency=locals.downdraft_efficiency,
                     updraft_mass_flux=locals.updraft_mass_flux,
                     downdraft_mass_flux=locals.downdraft_mass_flux,
-                    host_updraft_profile=updraft,
+                    host_updraft_profile=profile[6],
                     host_downdraft_profile=downdraft_deep,
                 )
 
         # Extract grid-scale tendencies in host vertical order.
         if max(self._config.DEEP, self._config.SHALLOW, self._config.CONGESTUS) > 0:
-            for source, tendency in (
+            for fields in (
                 (locals.source_t, tendency_t),
                 (locals.source_vapor, tendency_vapor),
                 (locals.source_u, tendency_u),
@@ -837,4 +837,4 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                 (locals.source_liquid, tendency_liquid),
                 (locals.source_ice, tendency_ice),
             ):
-                self._extract_tendency(source=source, tendency=tendency)
+                self._extract_tendency(source=fields[0], tendency=fields[1])

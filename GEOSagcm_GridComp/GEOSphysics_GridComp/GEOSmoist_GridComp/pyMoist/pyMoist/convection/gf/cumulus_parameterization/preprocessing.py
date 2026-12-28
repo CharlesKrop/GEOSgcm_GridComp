@@ -806,9 +806,9 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
         closure_timescale_mid: Quantity,
         surface_t_2m: Quantity,
         t_2m_max: Float,
-        boundary_layer_boundary_layer_level_for_uw_shallow_conv: Quantity | None,
-        surface_sensible_heat_flux: Quantity | None,
-        atmos_scalar_diffusivity_interface: Quantity | None,
+        boundary_layer_boundary_layer_level_for_uw_shallow_conv: Quantity,  # Optional in host state.
+        surface_sensible_heat_flux: Quantity,  # Optional in host state.
+        atmos_scalar_diffusivity_interface: Quantity,  # Optional in host state.
         atmos_t: Quantity,
         mixing_ratio_vapor: Quantity,
         atmos_p_interface: Quantity,
@@ -964,12 +964,10 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             chemistry_tracers: Host tracer mixing ratios, required for nonzero tracer
                 transport; axes: i, j, k, species.
         """
-        locals = local
-
         # Initialization
 
         # Zero out standard outputs.
-        for field in (
+        for target_field in (
             tendencies_vapor,
             tendencies_t,
             tendencies_u,
@@ -992,16 +990,16 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             plume_downdraft_mass_flux_deep,
             gf_evaporation_sublimation,
         ):
-            self._zero_3d(field=field, value=Float(0.0))
+            self._zero_3d(field=target_field, value=Float(0.0))
 
-        for field in (
+        for target_field in (
             cloud_total_water_flux,
             cloud_updraft_mass_flux,
             gf_precipitation_flux,
         ):
-            self._zero_interface(field=field, value=Float(0.0))
+            self._zero_interface(field=target_field, value=Float(0.0))
 
-        for field in (
+        for target_field in (
             precipitation_surface_rate,
             closure_lightning_density,
             plume_sigma_deep,
@@ -1022,107 +1020,107 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             closure_timescale_deep,
             closure_timescale_mid,
         ):
-            self._set_value_2d(field=field, value=Float(0.0))
+            self._set_value_2d(field=target_field, value=Float(0.0))
 
         # Zero out internal tracking arrays.
-        self._zero_integer(field=locals.do_this_column)
-        for field in (
-            locals.error_code,
-            locals.updraft_origin_level,
-            locals.lcl_level,
-            locals.downdraft_origin_level,
-            locals.cloud_base_level,
-            locals.cloud_top_level,
-            locals.stable_level,
-            locals.stable_level_mid,
+        self._zero_integer(field=local.do_this_column)
+        for target_field in (
+            local.error_code,
+            local.updraft_origin_level,
+            local.lcl_level,
+            local.downdraft_origin_level,
+            local.cloud_base_level,
+            local.cloud_top_level,
+            local.stable_level,
+            local.stable_level_mid,
         ):
-            self._zero_integer_plumes(field=field)
+            self._zero_integer_plumes(field=target_field)
 
-        for field in (
-            locals.cloud_base_mass_flux,
-            locals.precipitation,
-            locals.downdraft_efficiency,
-            locals.integrated_condensate,
-            locals.scale_dependence,
+        for target_field in (
+            local.cloud_base_mass_flux,
+            local.precipitation,
+            local.downdraft_efficiency,
+            local.integrated_condensate,
+            local.scale_dependence,
         ):
-            self._zero_real_plumes_2d(field=field)
+            self._zero_real_plumes_2d(field=target_field)
 
-        for field in (
-            locals.cloud_pressure,
-            locals.entrainment,
-            locals.updraft_entrainment,
-            locals.updraft_detrainment,
-            locals.downdraft_entrainment,
-            locals.downdraft_detrainment,
-            locals.updraft_mass_flux,
-            locals.downdraft_mass_flux,
-            locals.updraft_precipitation,
-            locals.downdraft_precipitation,
-            locals.updraft_liquid,
-            locals.updraft_t,
-            locals.convective_cloud_fraction,
+        for target_field in (
+            local.cloud_pressure,
+            local.entrainment,
+            local.updraft_entrainment,
+            local.updraft_detrainment,
+            local.downdraft_entrainment,
+            local.downdraft_detrainment,
+            local.updraft_mass_flux,
+            local.downdraft_mass_flux,
+            local.updraft_precipitation,
+            local.downdraft_precipitation,
+            local.updraft_liquid,
+            local.updraft_t,
+            local.convective_cloud_fraction,
         ):
-            self._zero_real_plumes_3d(field=field)
+            self._zero_real_plumes_3d(field=target_field)
 
         # Initialize the local plume tendency arrays.
-        for field in (
-            locals.plume_t_tendency,
-            locals.plume_vapor_tendency,
-            locals.plume_condensate_tendency,
-            locals.plume_u_tendency,
-            locals.plume_v_tendency,
-            locals.plume_buoyancy_tendency,
-            locals.plume_liquid_number_tendency,
-            locals.plume_ice_number_tendency,
-            locals.plume_liquid_tendency,
-            locals.plume_ice_tendency,
+        for target_field in (
+            local.plume_t_tendency,
+            local.plume_vapor_tendency,
+            local.plume_condensate_tendency,
+            local.plume_u_tendency,
+            local.plume_v_tendency,
+            local.plume_buoyancy_tendency,
+            local.plume_liquid_number_tendency,
+            local.plume_ice_number_tendency,
+            local.plume_liquid_tendency,
+            local.plume_ice_tendency,
         ):
-            self._zero_real_plumes_3d(field=field)
+            self._zero_real_plumes_3d(field=target_field)
 
         # Initialize subsidence microphysics arrays when enabled.
         if self._scheme_config.triggers.APPLY_SUB_MP == 1:
-            for field in (
-                locals.plume_subsidence_ice,
-                locals.plume_subsidence_liquid,
-                locals.plume_subsidence_cloud_fraction,
+            for target_field in (
+                local.plume_subsidence_ice,
+                local.plume_subsidence_liquid,
+                local.plume_subsidence_cloud_fraction,
             ):
-                self._zero_real_plumes_3d(field=field)
+                self._zero_real_plumes_3d(field=target_field)
 
         # Zero aggregated feedback tendencies and precipitation fields.
-        for field in (
-            locals.source_t,
-            locals.source_vapor,
-            locals.source_condensate,
-            locals.source_u,
-            locals.source_v,
-            locals.source_buoyancy,
-            locals.source_liquid_number,
-            locals.source_ice_number,
-            locals.source_liquid,
-            locals.source_ice,
-            locals.subsidence_ice,
-            locals.subsidence_liquid,
-            locals.subsidence_cloud_fraction,
-            locals.evaporation_sublimation,
-            locals.precipitation_flux,
+        for target_field in (
+            local.source_t,
+            local.source_vapor,
+            local.source_condensate,
+            local.source_u,
+            local.source_v,
+            local.source_buoyancy,
+            local.source_liquid_number,
+            local.source_ice_number,
+            local.source_liquid,
+            local.source_ice,
+            local.subsidence_ice,
+            local.subsidence_liquid,
+            local.subsidence_cloud_fraction,
+            local.evaporation_sublimation,
+            local.precipitation_flux,
         ):
-            self._zero_3d(field=field, value=Float(0.0))
+            self._zero_3d(field=target_field, value=Float(0.0))
 
-        self._set_value_2d(field=locals.precipitation_rate, value=Float(0.0))
+        self._set_value_2d(field=local.precipitation_rate, value=Float(0.0))
 
-        for field in (
-            locals.lightning_density,
-            locals.work_function_0,
-            locals.work_function_1,
-            locals.work_function_2,
-            locals.work_function_3,
-            locals.work_function_boundary_layer,
-            locals.work_function_inhibition,
-            locals.timescale_boundary_layer,
-            locals.timescale_deep,
-            locals.timescale_mid,
+        for target_field in (
+            local.lightning_density,
+            local.work_function_0,
+            local.work_function_1,
+            local.work_function_2,
+            local.work_function_3,
+            local.work_function_boundary_layer,
+            local.work_function_inhibition,
+            local.timescale_boundary_layer,
+            local.timescale_deep,
+            local.timescale_mid,
         ):
-            self._set_value_2d(field=field, value=Float(0.0))
+            self._set_value_2d(field=target_field, value=Float(0.0))
 
         # SCM exit check: leave the initialized outputs in place if two-meter
         # temperature is unavailable for a single-column domain.
@@ -1147,39 +1145,39 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
                 precipitable_water=closure_precipitable_water,
                 saturation_precipitable_water=closure_saturation_precipitable_water,
                 t_2m_max=t_2m_max,
-                aerosol_optical_thickness=locals.aerosol_optical_thickness,
-                surface_t=locals.surface_t,
-                surface_moisture_flux=locals.surface_moisture_flux,
-                surface_heat_flux=locals.surface_heat_flux,
-                topography=locals.topography,
-                ocean_fraction=locals.ocean_fraction,
-                grid_length=locals.grid_length,
-                pbl_level=locals.pbl_level,
-                column_saturation=locals.column_saturation,
+                aerosol_optical_thickness=local.aerosol_optical_thickness,
+                surface_t=local.surface_t,
+                surface_moisture_flux=local.surface_moisture_flux,
+                surface_heat_flux=local.surface_heat_flux,
+                topography=local.topography,
+                ocean_fraction=local.ocean_fraction,
+                grid_length=local.grid_length,
+                pbl_level=local.pbl_level,
+                column_saturation=local.column_saturation,
             )
 
             # Environmental state settings (current vs. dynamics forcing).
             # Reconstruct pressure, mass, and heights for the dynamics state.
             if self._config.GF_ENV_SETTING == 1:
-                self._zero_surface_height(edge_height=locals.dynamics_edge_height)
+                self._zero_surface_height(edge_height=local.dynamics_edge_height)
                 self._dynamics_geometry(
                     p_interface=dynamics_input_p_interface,
                     t=dynamics_input_t,
                     vapor=dynamics_input_vapor,
-                    p=locals.dynamics_p,
-                    mass=locals.dynamics_mass,
-                    layer_height=locals.dynamics_layer_height,
-                    edge_height=locals.dynamics_edge_height,
+                    p=local.dynamics_p,
+                    mass=local.dynamics_mass,
+                    layer_height=local.dynamics_layer_height,
+                    edge_height=local.dynamics_edge_height,
                 )
                 t = dynamics_input_t
-                p = locals.dynamics_p
+                p = local.dynamics_p
                 vapor = dynamics_input_vapor
                 u = dynamics_input_u
                 v = dynamics_input_v
                 p_interface = dynamics_input_p_interface
-                layer_height = locals.dynamics_layer_height
-                edge_height = locals.dynamics_edge_height
-                mass = locals.dynamics_mass
+                layer_height = local.dynamics_layer_height
+                edge_height = local.dynamics_edge_height
+                mass = local.dynamics_mass
             else:
                 t = atmos_t
                 p = gf_p
@@ -1194,7 +1192,7 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
             # Set up 3D arrays, including liquid CCN via cbf, and reverse the host
             # vertical order. Transfer sub-grid vertical velocity and initialize
             # the convection tracer (cold pool memory).
-            self._surface_pressure(p_interface=p_interface, surface_pressure=locals.surface_pressure)
+            self._surface_pressure(p_interface=p_interface, surface_pressure=local.surface_pressure)
             self._environment(
                 t=t,
                 p=p,
@@ -1224,59 +1222,55 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
                 dt_dt_longwave=forcing_dt_dt_longwave,
                 dt_dt_boundary_layer=forcing_dt_dt_boundary_layer,
                 vapor_boundary_layer=forcing_vapor_boundary_layer,
-                out_t=locals.t,
-                out_p=locals.p,
-                out_vapor=locals.vapor,
-                out_current_vapor=locals.current_vapor,
-                out_u=locals.u,
-                out_v=locals.v,
-                out_omega=locals.omega,
-                out_layer_height=locals.layer_height,
-                out_edge_height=locals.edge_height,
-                out_mass=locals.mass,
-                out_diffusivity=locals.diffusivity,
-                ccn=locals.ccn,
-                liquid=locals.liquid,
-                ice=locals.ice,
-                cloud_fraction=locals.cloud_fraction,
-                buoyancy_excess=locals.buoyancy_excess,
-                out_w_deep=locals.w_subgrid_deep,
-                out_w_mid=locals.w_subgrid_mid,
-                out_w_shallow=locals.w_subgrid_shallow,
-                grid_forcing_t=locals.grid_forcing_t,
-                grid_forcing_vapor=locals.grid_forcing_vapor,
-                advective_forcing_t=locals.advective_forcing_t,
-                subgrid_forcing_t=locals.subgrid_forcing_t,
-                subgrid_forcing_vapor=locals.subgrid_forcing_vapor,
-                dz=locals.dz,
-                air_density=locals.air_density,
+                out_t=local.t,
+                out_p=local.p,
+                out_vapor=local.vapor,
+                out_current_vapor=local.current_vapor,
+                out_u=local.u,
+                out_v=local.v,
+                out_omega=local.omega,
+                out_layer_height=local.layer_height,
+                out_edge_height=local.edge_height,
+                out_mass=local.mass,
+                out_diffusivity=local.diffusivity,
+                ccn=local.ccn,
+                liquid=local.liquid,
+                ice=local.ice,
+                cloud_fraction=local.cloud_fraction,
+                buoyancy_excess=local.buoyancy_excess,
+                out_w_deep=local.w_subgrid_deep,
+                out_w_mid=local.w_subgrid_mid,
+                out_w_shallow=local.w_subgrid_shallow,
+                grid_forcing_t=local.grid_forcing_t,
+                grid_forcing_vapor=local.grid_forcing_vapor,
+                advective_forcing_t=local.advective_forcing_t,
+                subgrid_forcing_t=local.subgrid_forcing_t,
+                subgrid_forcing_vapor=local.subgrid_forcing_vapor,
+                dz=local.dz,
+                air_density=local.air_density,
             )
 
             # Surface / map projections: convert longitude and latitude to degrees.
             self._map_coordinates(
                 longitude=grid_data_longitude,
                 latitude=grid_data_latitude,
-                out_longitude=locals.plume_surface.longitude,
-                out_latitude=locals.plume_surface.latitude,
+                out_longitude=local.plume_surface.longitude,
+                out_latitude=local.plume_surface.latitude,
             )
-            self._copy_2d(input=grid_data_convection_fraction, output=locals.convection_fraction)
-            self._copy_2d(input=grid_data_surface_type, output=locals.surface_type)
-            self._copy_2d(input=gf_stochastic_multiplier, output=locals.stochastic_multiplier)
+            self._copy_2d(input=grid_data_convection_fraction, output=local.convection_fraction)
+            self._copy_2d(input=grid_data_surface_type, output=local.surface_type)
+            self._copy_2d(input=gf_stochastic_multiplier, output=local.stochastic_multiplier)
 
             # GF2020 driver setup: initialize local slices, load vertical profiles,
             # and compute boundary-layer scaling and surface forcing.
             # The moisture advection trigger (ADV_TRIGGER == 2) is not implemented.
-            environment = local.plume_environment
-            surface = local.plume_surface
-            feedback = local.feedback
-
             # Initialize local slice arrays.
-            for field in (
-                environment.omega,
-                feedback.vapor_tendency,
-                environment.temperature_perturbation,
+            for target_field in (
+                local.plume_environment.omega,
+                local.feedback.vapor_tendency,
+                local.plume_environment.temperature_perturbation,
             ):
-                self._zero_3d(field=field, value=Float(0.0))
+                self._zero_3d(field=target_field, value=Float(0.0))
 
             # Vertical array loading, including resolved microphysics when enabled.
             self._load_environment(
@@ -1296,24 +1290,24 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
                 ice=local.ice,
                 liquid=local.liquid,
                 cloud_fraction=local.cloud_fraction,
-                out_t=environment.t,
-                out_vapor=environment.vapor,
-                out_current_vapor=environment.current_vapor,
-                out_pressure=environment.pressure,
-                out_height=environment.height,
-                out_density=environment.density,
-                out_u=environment.u,
-                out_v=environment.v,
-                out_mass=environment.mass,
-                out_omega=environment.omega,
-                out_buoyancy=environment.buoyancy,
-                out_t_advected=environment.t_advected,
-                out_vapor_advected=environment.vapor_advected,
+                out_t=local.plume_environment.t,
+                out_vapor=local.plume_environment.vapor,
+                out_current_vapor=local.plume_environment.current_vapor,
+                out_pressure=local.plume_environment.pressure,
+                out_height=local.plume_environment.height,
+                out_density=local.plume_environment.density,
+                out_u=local.plume_environment.u,
+                out_v=local.plume_environment.v,
+                out_mass=local.plume_environment.mass,
+                out_omega=local.plume_environment.omega,
+                out_buoyancy=local.plume_environment.buoyancy,
+                out_t_advected=local.plume_environment.t_advected,
+                out_vapor_advected=local.plume_environment.vapor_advected,
                 out_tke=self._locals.tke,
                 out_precipitation=self._locals.precipitation_mixing_ratio,
-                out_ice=environment.ice,
-                out_liquid=environment.liquid,
-                out_cloud_fraction=environment.cloud_fraction,
+                out_ice=local.plume_environment.ice,
+                out_liquid=local.plume_environment.liquid,
+                out_cloud_fraction=local.plume_environment.cloud_fraction,
             )
 
             # Boundary layer scaling and surface forcing. Recompute the velocity
@@ -1322,33 +1316,33 @@ class CumulusParameterizationPreprocessing(NDSLRuntime):
                 pressure=local.surface_pressure,
                 topography=local.topography,
                 pbl_level=local.pbl_level,
-                t=environment.t,
-                vapor=environment.vapor,
-                height=environment.height,
+                t=local.plume_environment.t,
+                vapor=local.plume_environment.vapor,
+                height=local.plume_environment.height,
                 heat_flux=local.surface_heat_flux,
                 moisture_flux=local.surface_moisture_flux,
-                out_pressure=surface.pressure,
-                out_topography=surface.topography,
+                out_pressure=local.plume_surface.pressure,
+                out_topography=local.plume_surface.topography,
                 pbl_height=self._locals.pbl_height,
-                sensible_flux=surface.sensible_heat_flux,
-                latent_flux=surface.latent_heat_flux,
-                velocity_scale=surface.velocity_scale,
-                t_excess=surface.t_excess,
-                vapor_excess=surface.vapor_excess,
-                vapor_fix=feedback.vapor_fix,
-                last_error=surface.last_error,
+                sensible_flux=local.plume_surface.sensible_heat_flux,
+                latent_flux=local.plume_surface.latent_heat_flux,
+                velocity_scale=local.plume_surface.velocity_scale,
+                t_excess=local.plume_surface.t_excess,
+                vapor_excess=local.plume_surface.vapor_excess,
+                vapor_fix=local.feedback.vapor_fix,
+                last_error=local.plume_surface.last_error,
             )
 
             # Initialize tracer feedback and, when transport is enabled, load
             # host tracers in GF vertical order with the minimum tracer bound.
             self._zero_chemistry(field=tracer_locals.source)
             if self._config.USE_TRACER_TRANSP == 1:
-                for field in (
+                for target_field in (
                     tracer_locals.tendency_shallow,
                     tracer_locals.tendency_mid,
                     tracer_locals.tendency_deep,
                 ):
-                    self._zero_chemistry(field=field)
+                    self._zero_chemistry(field=target_field)
                 self._map_chemistry(
                     tracers=chemistry_tracers,
                     chemistry=tracer_locals.chemistry,

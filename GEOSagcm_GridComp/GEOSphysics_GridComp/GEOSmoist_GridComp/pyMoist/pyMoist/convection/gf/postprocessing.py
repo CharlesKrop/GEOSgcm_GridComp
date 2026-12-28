@@ -243,14 +243,14 @@ class GFPostprocessing(NDSLRuntime):
         sublimation: Quantity,
         liquid_flux: Quantity,
         ice_flux: Quantity,
-        ice_fraction_diagnostic: Quantity | None,
-        rain_source: Quantity | None,
-        water_path: Quantity | None,
-        fill_tendency_vapor: Quantity | None,
-        fill_tendency_large_scale_liquid: Quantity | None,
-        fill_tendency_convective_liquid: Quantity | None,
-        fill_tendency_large_scale_ice: Quantity | None,
-        fill_tendency_convective_ice: Quantity | None,
+        ice_fraction_diagnostic: Quantity,  # Optional in host state.
+        rain_source: Quantity,  # Optional in host state.
+        water_path: Quantity,  # Optional in host state.
+        fill_tendency_vapor: Quantity,  # Optional in host state.
+        fill_tendency_large_scale_liquid: Quantity,  # Optional in host state.
+        fill_tendency_convective_liquid: Quantity,  # Optional in host state.
+        fill_tendency_large_scale_ice: Quantity,  # Optional in host state.
+        fill_tendency_convective_ice: Quantity,  # Optional in host state.
         mass: Local,
     ) -> None:
         """Run alarm-dependent diagnostics and the per-step state update.
