@@ -76,7 +76,7 @@ class GF2020Interface(UserCode):
         zero_diff_entr = maplpy.get_resource("ZERO_DIFF_ENTR:", mapl_state, default=Int(0))
         zero_diff_land = maplpy.get_resource("ZERO_DIFF_LAND:", mapl_state, default=Int(0))
         zero_diff_vvel = maplpy.get_resource("ZERO_DIFF_VVEL:", mapl_state, default=Int(0))
-        env_setting = maplpy.get_resource("DSL__GF_ENV_SETTING", mapl_state, default=Int(1))
+        env_setting = maplpy.get_resource("DSL__GF_ENV_SETTING:", mapl_state, default=Int(1))
 
         gf = GFConfig(
             DTIME=maplpy.get_resource("DSL__GF2020_DT", mapl_state, default=Float(0.0)),
@@ -108,7 +108,7 @@ class GF2020Interface(UserCode):
             DICYCLE=maplpy.get_resource("DICYCLE:", mapl_state, default=Int(1)),
             C0_DEEP=maplpy.get_resource("C0_DEEP:", mapl_state, default=Float(2.0e-3)),
             C0_SHAL=maplpy.get_resource("C0_SHAL:", mapl_state, default=Float(0.0)),
-            C0_MID=maplpy.get_resource("C0_MID:", mapl_state, default=Float(2.0e-3)),
+            C0_MID=maplpy.get_resource("C0_MID:", mapl_state, default=Float(1.0e-3)),
             C0_ICE_EFF=maplpy.get_resource("C0_ICE_EFF:", mapl_state, default=Float(0.1)),
             QRC_CRIT_OCN_DP=maplpy.get_resource("QRC_CRIT_OCN_DP:", mapl_state, default=Float(3.0e-4)),
             QRC_CRIT_OCN_MD=maplpy.get_resource("QRC_CRIT_OCN_MD:", mapl_state, default=Float(3.0e-4)),
@@ -340,7 +340,7 @@ class GF2020Interface(UserCode):
         self._managed_state.register("convection_state.deep_tendencies.cloud_fraction", "DQADT_DC", repositories["export"], alloc=True)
         self._managed_state.register("convection_state.deep_cloud.cloud_base_mass_flux", "CNV_MF0", repositories["export"], alloc=True)
         self._managed_state.register_K_interface("convection_state.deep_cloud.updraft_mass_flux", "UMF_DC", repositories["export"], alloc=True)
-        self._managed_state.register("convection_state.deep_cloud.detrained_mass_flux", "CNV_MFD", repositories["export"], alloc=True)
+        self._managed_state.register("convection_state.deep_cloud.detrained_mass_flux", "MFD_DC", repositories["export"], alloc=True)
         self._managed_state.register("convection_state.deep_cloud.condensate_source", "CNV_DQCDT", repositories["export"], alloc=True)
         self._managed_state.register("convection_state.deep_cloud.precipitation_generated", "CNV_PRC3", repositories["export"], alloc=True)
         self._managed_state.register("convection_state.deep_cloud.updraft_fraction", "CNV_UPDF", repositories["export"], alloc=True)
@@ -348,6 +348,13 @@ class GF2020Interface(UserCode):
         self._managed_state.register("convection_state.deep_cloud.condensate", "CNV_QC", repositories["export"], alloc=True)
         self._managed_state.register_K_interface("convection_state.deep_cloud.total_water_flux", "WQT_DC", repositories["export"], alloc=True)
         self._managed_state.register("convection_state.deep_cloud.ice_fraction", "CNV_FICE", repositories["export"])
+        self._managed_state.register_2D("convection_state.deep_cloud.water_path", "CCWP", repositories["export"])
+        self._managed_state.register("convection_state.deep_precipitation.rain_source", "DQRC", repositories["export"])
+        self._managed_state.register("convection_state.deep_fill_tendencies.vapor", "DQVDT_FILL_DC", repositories["export"])
+        self._managed_state.register("convection_state.deep_fill_tendencies.large_scale_liquid", "DQLLSDT_FILL_DC", repositories["export"])
+        self._managed_state.register("convection_state.deep_fill_tendencies.convective_liquid", "DQLCNDT_FILL_DC", repositories["export"])
+        self._managed_state.register("convection_state.deep_fill_tendencies.large_scale_ice", "DQILSDT_FILL_DC", repositories["export"])
+        self._managed_state.register("convection_state.deep_fill_tendencies.convective_ice", "DQICNDT_FILL_DC", repositories["export"])
         self._managed_state.register_2D("convection_state.deep_precipitation.surface_rate", "CNPCPRATE", repositories["export"], alloc=True)
         self._managed_state.register("convection_state.deep_precipitation.evaporation", "REV_CN", repositories["export"], alloc=True)
         self._managed_state.register("convection_state.deep_precipitation.sublimation", "RSU_CN", repositories["export"], alloc=True)
