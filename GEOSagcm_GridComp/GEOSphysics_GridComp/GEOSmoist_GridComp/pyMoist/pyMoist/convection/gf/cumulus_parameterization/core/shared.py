@@ -433,7 +433,7 @@ def _get_interp(q_old: Float, t_old: Float, pressure: Float) -> tuple[Float, Flo
         ptare = pt
         alpha = min(1.0, ((max(rtice, min(rtt, ptare)) - rtice) * (1.0 / (rtt - rtice))) ** 2)
         e = r2es * (alpha * exp(17.502 * (ptare - rtt) / (ptare - 32.19)) + (1.0 - alpha) * exp(22.587 * (ptare - rtt) / (ptare + 0.7)))
-        zqsat = e * zqp
+        zqsat = min(constants.MAX_QSAT, e * zqp)
         zcor = 1.0 / (1.0 - retv * zqsat)
         zqsat = zqsat * zcor
         derivative = alpha * r5alvcp * (1.0 / (ptare - 32.19) ** 2) + (1.0 - alpha) * r5alscp * (1.0 / (ptare + 0.7) ** 2)

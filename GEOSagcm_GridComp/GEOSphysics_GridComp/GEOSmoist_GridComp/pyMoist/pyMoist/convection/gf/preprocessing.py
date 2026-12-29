@@ -158,9 +158,14 @@ def _compute_sgs_vvel(
         Lmid = min(600.0, max(150.0, 1.5 * dz))
         Lshal = min(300.0, max(75.0, dz))
 
-        w_subgrid_deep = max(sqrt(w * w + 2.0 * B * Ldeep), 0.1)
-        w_subgrid_mid = max(sqrt(w * w + 2.0 * B * Lmid), 0.1)
-        w_subgrid_shallow = max(sqrt(w * w + 2.0 * B * Lshal), 0.1)
+        # Square the square root again, as Fortran does, to match it bit-for-bit.
+        wsgs_deep = sqrt(2.0 * B * Ldeep)
+        wsgs_mid = sqrt(2.0 * B * Lmid)
+        wsgs_shallow = sqrt(2.0 * B * Lshal)
+
+        w_subgrid_deep = max(sqrt(w * w + wsgs_deep * wsgs_deep), 0.1)
+        w_subgrid_mid = max(sqrt(w * w + wsgs_mid * wsgs_mid), 0.1)
+        w_subgrid_shallow = max(sqrt(w * w + wsgs_shallow * wsgs_shallow), 0.1)
 
 
 def _prepare_area_and_outputs(

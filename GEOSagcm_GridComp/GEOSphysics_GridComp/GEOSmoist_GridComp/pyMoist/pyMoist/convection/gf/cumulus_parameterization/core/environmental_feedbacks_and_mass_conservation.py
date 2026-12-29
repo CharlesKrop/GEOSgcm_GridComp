@@ -628,10 +628,12 @@ def _precipitation_ensemble(
         if error[0, 0][plume] == 0:
             level = 0
             while level <= cloud_top[0, 0][plume]:
-                rain = updraft_rain.at(K=level, ddim=[plume]) + efficiency[0, 0][plume] * downdraft_rain.at(K=level, ddim=[plume])
+                updraft = updraft_rain.at(K=level, ddim=[plume])
+                downdraft = efficiency[0, 0][plume] * downdraft_rain.at(K=level, ddim=[plume])
                 member = 0
                 while member < 16:
-                    precipitation_ensemble[0, 0][member] = precipitation_ensemble[0, 0][member] + rain
+                    # Summation order must match Fortran (not reproducible if the rain terms are added first)
+                    precipitation_ensemble[0, 0][member] = precipitation_ensemble[0, 0][member] + updraft + downdraft
                     member += 1
                 level += 1
             if precipitation_ensemble[0, 0][6] < 1.0e-6 and autoconversion > 0.0:

@@ -330,11 +330,13 @@ def _tracer_implicit_coefficients(
                     - (flux_up_next * updraft[0, 0, 1][species] - flux_up * updraft[0, 0, 0][species]) * beta
                     + (flux_down_next * downdraft[0, 0, 1][species] - flux_down * downdraft[0, 0, 0][species]) * beta * edt
                 )
+                # Fortran sums the losses before adding them to the transport term; keep this order.
+                losses = 0.0
                 if USE_TRACER_EVAP == 1:
-                    value = value - 0.5 * edt * (flux_down * evaporated[0, 0, 0][species] + flux_down_next * evaporated[0, 0, 1][species]) * beta
+                    losses = losses - 0.5 * edt * (flux_down * evaporated[0, 0, 0][species] + flux_down_next * evaporated[0, 0, 1][species]) * beta
                 if USE_TRACER_SCAVEN > 0:
-                    value = value - 0.5 * (flux_up * scavenged[0, 0, 0][species] + flux_up_next * scavenged[0, 0, 1][species]) * beta
-                value = value + (1.0 - ALP1) * beta * (
+                    losses = losses - 0.5 * (flux_up * scavenged[0, 0, 0][species] + flux_up_next * scavenged[0, 0, 1][species]) * beta
+                value = value + losses + (1.0 - ALP1) * beta * (
                     -fm * chemistry.at(K=max(0, K - 1), ddim=[species]) + (fm_next - fp) * chemistry[0, 0, 0][species] + fp_next * chemistry[0, 0, 1][species]
                 )
                 rhs[0, 0, 0][species] = value
