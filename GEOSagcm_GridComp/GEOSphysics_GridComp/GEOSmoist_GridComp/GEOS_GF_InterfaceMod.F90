@@ -963,8 +963,6 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
 
     endif ! Alarm ringing
 
-    endif ! USE_PYMOIST_GF2020
-
     ! Add tendencies to the moist import state
     !--------------------------------------------------------------
     !$OMP PARALLEL DO DEFAULT(NONE) &
@@ -1028,6 +1026,8 @@ subroutine GF_Run (GC, IMPORT, EXPORT, CLOCK, RC)
          end do ! JM loop
        end do ! LM loop
     endif
+
+    endif ! USE_PYMOIST_GF2020
 
     call MAPL_TimerOff (MAPL,"--GF")
 
