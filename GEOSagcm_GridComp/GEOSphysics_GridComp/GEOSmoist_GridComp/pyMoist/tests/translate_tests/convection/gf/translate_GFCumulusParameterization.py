@@ -23,6 +23,17 @@ class TranslateGFCumulusParameterization(GFSavepointSupport):
         """
         state, gf_locals, tracers, fields = self.make_inputs(inputs)
         parameterization = GF2020CumulusParameterization(self.stencil_factory, self.quantity_factory, self.config, tracers.use_gcc_washout, self.scheme_config)
-        parameterization(state, gf_locals, tracers)
+        parameterization(
+            state,
+            tracers,
+            gf_adjusted_area=gf_locals.adjusted_area,
+            gf_edge_height_above_surface=gf_locals.edge_height_above_surface,
+            gf_evaporation_sublimation=gf_locals.evaporation_sublimation,
+            gf_layer_height_above_surface=gf_locals.layer_height_above_surface,
+            gf_mass=gf_locals.mass,
+            gf_p=gf_locals.p,
+            gf_precipitation_flux=gf_locals.precipitation_flux,
+            gf_stochastic_multiplier=gf_locals.stochastic_multiplier,
+        )
         self.check_tracers(tracers)
         return {name: fields[name].field[:] for name in self.out_vars}

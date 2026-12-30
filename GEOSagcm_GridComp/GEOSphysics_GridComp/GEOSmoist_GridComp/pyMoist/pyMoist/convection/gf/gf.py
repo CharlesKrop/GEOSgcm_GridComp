@@ -97,7 +97,18 @@ class GF(NDSLRuntime):
             stochastic_multiplier_diagnostic=state.convection_state.gf_state.closure.stochastic_multiplier,
         )
         if alarm_is_ringing:
-            self._cumulus_parameterization(state, self._locals, convection_tracers)
+            self._cumulus_parameterization(
+                state,
+                convection_tracers,
+                gf_adjusted_area=self._locals.adjusted_area,
+                gf_edge_height_above_surface=self._locals.edge_height_above_surface,
+                gf_evaporation_sublimation=self._locals.evaporation_sublimation,
+                gf_layer_height_above_surface=self._locals.layer_height_above_surface,
+                gf_mass=self._locals.mass,
+                gf_p=self._locals.p,
+                gf_precipitation_flux=self._locals.precipitation_flux,
+                gf_stochastic_multiplier=self._locals.stochastic_multiplier,
+            )
 
         self._postprocessing(
             alarm_is_ringing=alarm_is_ringing,

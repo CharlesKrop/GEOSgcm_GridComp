@@ -8,7 +8,6 @@ from ndsl.stencils.basic_operations_2d import copy_2d
 from pyMoist.constants import MAPL_UNDEF
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.cumulus_parameterization.config import GF2020CumulusParameterizationConfig
-from pyMoist.convection.gf.cumulus_parameterization.locals import CumulusParameterizationLocals, CumulusParameterizationTracerLocals
 from pyMoist.convection.gf.cumulus_parameterization.preprocessing import FloatFieldIJPlume, FloatFieldPlume, IntFieldIJPlume
 from pyMoist.convection_tracers import FloatField_ConvectionTracers
 from pyMoist.saturation_tables import get_saturation_vapor_pressure_table
@@ -489,12 +488,66 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
 
     def __call__(
         self,
-        locals: CumulusParameterizationLocals,
-        tracer_locals: CumulusParameterizationTracerLocals,
+        workspace_plume_t_tendency: Local,
+        workspace_plume_vapor_tendency: Local,
+        workspace_plume_condensate_tendency: Local,
+        workspace_plume_liquid_number_tendency: Local,
+        workspace_plume_ice_number_tendency: Local,
+        workspace_plume_liquid_tendency: Local,
+        workspace_plume_ice_tendency: Local,
+        workspace_plume_u_tendency: Local,
+        workspace_plume_v_tendency: Local,
+        workspace_feedback_vapor_fix: Local,
+        workspace_precipitation: Local,
+        workspace_work_function_0: Local,
+        workspace_work_function_1: Local,
+        workspace_work_function_boundary_layer: Local,
+        workspace_work_function_inhibition: Local,
+        workspace_timescale_boundary_layer: Local,
+        workspace_timescale_deep: Local,
+        workspace_timescale_mid: Local,
+        workspace_lightning_density: Local,
+        tracer_workspace_tendency_deep: Local,
+        tracer_workspace_tendency_mid: Local,
+        tracer_workspace_tendency_shallow: Local,
+        workspace_precipitation_rate: Local,
+        workspace_evaporation_sublimation: Local,
+        workspace_precipitation_flux: Local,
+        tracer_workspace_source: Local,
+        workspace_do_this_column: Local,
+        workspace_w_subgrid_deep: Local,
+        workspace_w_subgrid_shallow: Local,
+        workspace_w_subgrid_mid: Local,
+        workspace_error_code: Local,
+        workspace_cloud_top_level: Local,
+        workspace_cloud_base_mass_flux: Local,
+        workspace_downdraft_efficiency: Local,
+        workspace_updraft_mass_flux: Local,
+        workspace_downdraft_mass_flux: Local,
+        workspace_updraft_entrainment: Local,
+        workspace_updraft_detrainment: Local,
+        workspace_updraft_liquid: Local,
+        workspace_updraft_t: Local,
+        workspace_updraft_precipitation: Local,
+        workspace_downdraft_precipitation: Local,
+        workspace_source_condensate: Local,
+        workspace_p: Local,
+        workspace_vapor: Local,
+        workspace_dz: Local,
+        workspace_air_density: Local,
+        workspace_scale_dependence: Local,
+        workspace_source_t: Local,
+        workspace_source_vapor: Local,
+        workspace_source_u: Local,
+        workspace_source_v: Local,
+        workspace_source_liquid_number: Local,
+        workspace_source_ice_number: Local,
+        workspace_source_liquid: Local,
+        workspace_source_ice: Local,
         chemistry_tracers: Quantity,
         surface_rate: Quantity,
-        evaporation_sublimation: Local,
-        precipitation_flux: Local,
+        evaporation_sublimation: Quantity,
+        precipitation_flux: Quantity,
         tendency_t: Quantity,
         tendency_vapor: Quantity,
         tendency_u: Quantity,
@@ -548,8 +601,8 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         """Aggregate plume work and copy the implemented feedback to host fields.
 
         Args:
-            locals: Input/output interface workspace in driver orientation.
-            tracer_locals: Chemistry workspace in driver orientation.
+            workspace_*: Input/output workspace fields in driver orientation.
+            tracer_workspace_*: Chemistry workspace fields in driver orientation.
             chemistry_tracers: Input/output host-order chemistry species.
             surface_rate: Output host surface precipitation rate.
             evaporation_sublimation: Output host-order evaporation and sublimation.
@@ -607,81 +660,81 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         # Feedback tendency aggregation & bounding
 
         # Reset inactive plumes; flag columns with active convection.
-        self._select_columns(error_code=locals.error_code, do_this_column=locals.do_this_column)
+        self._select_columns(error_code=workspace_error_code, do_this_column=workspace_do_this_column)
 
         # Accumulate aggregated feedback fields to GEOS host.
         # Thermodynamic tendencies are summed in shallow, deep, mid order.
         # Moisture-tendency bounding is not applied because FIX_NEGATIVES is not
         # yet supported.
         for fields in (
-            (locals.plume_t_tendency, locals.source_t),
-            (locals.plume_vapor_tendency, locals.source_vapor),
-            (locals.plume_condensate_tendency, locals.source_condensate),
-            (locals.plume_liquid_number_tendency, locals.source_liquid_number),
-            (locals.plume_ice_number_tendency, locals.source_ice_number),
-            (locals.plume_liquid_tendency, locals.source_liquid),
-            (locals.plume_ice_tendency, locals.source_ice),
+            (workspace_plume_t_tendency, workspace_source_t),
+            (workspace_plume_vapor_tendency, workspace_source_vapor),
+            (workspace_plume_condensate_tendency, workspace_source_condensate),
+            (workspace_plume_liquid_number_tendency, workspace_source_liquid_number),
+            (workspace_plume_ice_number_tendency, workspace_source_ice_number),
+            (workspace_plume_liquid_tendency, workspace_source_liquid),
+            (workspace_plume_ice_tendency, workspace_source_ice),
         ):
             self._aggregate_tendency(
                 plume_tendency=fields[0],
-                vapor_fix=locals.feedback.vapor_fix,
-                do_this_column=locals.do_this_column,
+                vapor_fix=workspace_feedback_vapor_fix,
+                do_this_column=workspace_do_this_column,
                 source=fields[1],
             )
 
         # Accumulate momentum transport tendencies in deep, mid, shallow order.
         if self._scheme_config.physics.USE_MOMENTUM_TRANSP > 0:
             for fields in (
-                (locals.plume_u_tendency, locals.source_u),
-                (locals.plume_v_tendency, locals.source_v),
+                (workspace_plume_u_tendency, workspace_source_u),
+                (workspace_plume_v_tendency, workspace_source_v),
             ):
                 self._aggregate_momentum(
                     plume_tendency=fields[0],
-                    vapor_fix=locals.feedback.vapor_fix,
-                    do_this_column=locals.do_this_column,
+                    vapor_fix=workspace_feedback_vapor_fix,
+                    do_this_column=workspace_do_this_column,
                     source=fields[1],
                 )
 
         # Extract deep and mid precipitation diagnostics for every column.
         self._precipitation_work_functions(
-            precipitation=locals.precipitation,
-            vapor_fix=locals.feedback.vapor_fix,
+            precipitation=workspace_precipitation,
+            vapor_fix=workspace_feedback_vapor_fix,
             work_function_2=work_function_2,
             work_function_3=work_function_3,
         )
 
         # Copy the cloud-work, timescale, and lightning diagnostics from the plume loop.
         for fields in (
-            (locals.work_function_0, work_function_0),
-            (locals.work_function_1, work_function_1),
-            (locals.work_function_boundary_layer, work_function_boundary_layer),
-            (locals.work_function_inhibition, work_function_inhibition),
-            (locals.timescale_boundary_layer, timescale_boundary_layer),
-            (locals.timescale_deep, timescale_deep),
-            (locals.timescale_mid, timescale_mid),
-            (locals.lightning_density, lightning_density),
+            (workspace_work_function_0, work_function_0),
+            (workspace_work_function_1, work_function_1),
+            (workspace_work_function_boundary_layer, work_function_boundary_layer),
+            (workspace_work_function_inhibition, work_function_inhibition),
+            (workspace_timescale_boundary_layer, timescale_boundary_layer),
+            (workspace_timescale_deep, timescale_deep),
+            (workspace_timescale_mid, timescale_mid),
+            (workspace_lightning_density, lightning_density),
         ):
             self._copy_2d(input=fields[0], output=fields[1])
 
         # Aggregate tracer tendencies in deep, mid, shallow order.
         if self._config.USE_TRACER_TRANSP == 1:
             self._aggregate_chemistry(
-                deep=tracer_locals.tendency_deep,
-                mid=tracer_locals.tendency_mid,
-                shallow=tracer_locals.tendency_shallow,
-                vapor_fix=locals.feedback.vapor_fix,
-                do_this_column=locals.do_this_column,
-                source=tracer_locals.source,
+                deep=tracer_workspace_tendency_deep,
+                mid=tracer_workspace_tendency_mid,
+                shallow=tracer_workspace_tendency_shallow,
+                vapor_fix=workspace_feedback_vapor_fix,
+                do_this_column=workspace_do_this_column,
+                source=tracer_workspace_source,
             )
 
         # Feedback tendencies to GEOS host model
         if self._scheme_config.internal.FEED_3DMODEL:
             # Basic precipitation & evaporative feedbacks, reversed to host order.
             self._feedback_precipitation(
-                do_this_column=locals.do_this_column,
-                precipitation_rate=locals.precipitation_rate,
-                evaporation_sublimation=locals.evaporation_sublimation,
-                precipitation_flux=locals.precipitation_flux,
+                do_this_column=workspace_do_this_column,
+                precipitation_rate=workspace_precipitation_rate,
+                evaporation_sublimation=workspace_evaporation_sublimation,
+                precipitation_flux=workspace_precipitation_flux,
                 surface_rate=surface_rate,
                 host_evaporation_sublimation=evaporation_sublimation,
                 host_precipitation_flux=precipitation_flux,
@@ -690,8 +743,8 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             # Tracer chemistry feedbacks, bounded by the minimum concentration.
             if self._config.USE_TRACER_TRANSP == 1:
                 self._feedback_chemistry(
-                    source=tracer_locals.source,
-                    do_this_column=locals.do_this_column,
+                    source=tracer_workspace_source,
+                    do_this_column=workspace_do_this_column,
                     tracers=chemistry_tracers,
                 )
 
@@ -704,19 +757,19 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                     self._set_value(field=velocity, value=MAPL_UNDEF)
 
             for profile in (
-                (0, self._config.DEEP, w_deep, locals.w_subgrid_deep, entrainment_deep),
+                (0, self._config.DEEP, w_deep, workspace_w_subgrid_deep, entrainment_deep),
                 (
                     1,
                     self._config.SHALLOW,
                     w_shallow,
-                    locals.w_subgrid_shallow,
+                    workspace_w_subgrid_shallow,
                     entrainment_shallow,
                 ),
                 (
                     2,
                     self._config.CONGESTUS,
                     w_mid,
-                    locals.w_subgrid_mid,
+                    workspace_w_subgrid_mid,
                     entrainment_mid,
                 ),
             ):
@@ -734,23 +787,23 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
                     # Feedback extends one host layer above the cloud top.
                     self._plume_profiles(
                         plume=Int(profile[0]),
-                        error_code=locals.error_code,
-                        cloud_top=locals.cloud_top_level,
-                        base_mass_flux=locals.cloud_base_mass_flux,
-                        downdraft_efficiency=locals.downdraft_efficiency,
-                        updraft_mass_flux=locals.updraft_mass_flux,
-                        downdraft_mass_flux=locals.downdraft_mass_flux,
-                        updraft_entrainment=locals.updraft_entrainment,
-                        updraft_detrainment=locals.updraft_detrainment,
-                        updraft_liquid=locals.updraft_liquid,
-                        updraft_t=locals.updraft_t,
-                        updraft_precipitation=locals.updraft_precipitation,
-                        downdraft_precipitation=locals.downdraft_precipitation,
-                        source_condensate=locals.source_condensate,
-                        pressure=locals.p,
-                        vapor=locals.vapor,
-                        dz=locals.dz,
-                        air_density=locals.air_density,
+                        error_code=workspace_error_code,
+                        cloud_top=workspace_cloud_top_level,
+                        base_mass_flux=workspace_cloud_base_mass_flux,
+                        downdraft_efficiency=workspace_downdraft_efficiency,
+                        updraft_mass_flux=workspace_updraft_mass_flux,
+                        downdraft_mass_flux=workspace_downdraft_mass_flux,
+                        updraft_entrainment=workspace_updraft_entrainment,
+                        updraft_detrainment=workspace_updraft_detrainment,
+                        updraft_liquid=workspace_updraft_liquid,
+                        updraft_t=workspace_updraft_t,
+                        updraft_precipitation=workspace_updraft_precipitation,
+                        downdraft_precipitation=workspace_downdraft_precipitation,
+                        source_condensate=workspace_source_condensate,
+                        pressure=workspace_p,
+                        vapor=workspace_vapor,
+                        dz=workspace_dz,
+                        air_density=workspace_air_density,
                         local_w_subgrid=profile[3],
                         host_w_subgrid=profile[2],
                         host_entrainment=profile[4],
@@ -803,11 +856,11 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             self._plume_column_diagnostics(
                 plume=Int(profile[0]),
                 enabled=Int(profile[1]),
-                error_code=locals.error_code,
-                cloud_top=locals.cloud_top_level,
-                pressure=locals.p,
-                base_mass_flux=locals.cloud_base_mass_flux,
-                sigma=locals.scale_dependence,
+                error_code=workspace_error_code,
+                cloud_top=workspace_cloud_top_level,
+                pressure=workspace_p,
+                base_mass_flux=workspace_cloud_base_mass_flux,
+                sigma=workspace_scale_dependence,
                 host_top_pressure=profile[2],
                 host_base_mass_flux=profile[3],
                 host_sigma=profile[4],
@@ -816,11 +869,11 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
             if profile[1] == 1:
                 self._extract_plume_profiles(
                     plume=Int(profile[0]),
-                    error_code=locals.error_code,
-                    base_mass_flux=locals.cloud_base_mass_flux,
-                    downdraft_efficiency=locals.downdraft_efficiency,
-                    updraft_mass_flux=locals.updraft_mass_flux,
-                    downdraft_mass_flux=locals.downdraft_mass_flux,
+                    error_code=workspace_error_code,
+                    base_mass_flux=workspace_cloud_base_mass_flux,
+                    downdraft_efficiency=workspace_downdraft_efficiency,
+                    updraft_mass_flux=workspace_updraft_mass_flux,
+                    downdraft_mass_flux=workspace_downdraft_mass_flux,
                     host_updraft_profile=profile[6],
                     host_downdraft_profile=downdraft_deep,
                 )
@@ -828,13 +881,13 @@ class CumulusParameterizationPostprocessing(NDSLRuntime):
         # Extract grid-scale tendencies in host vertical order.
         if max(self._config.DEEP, self._config.SHALLOW, self._config.CONGESTUS) > 0:
             for fields in (
-                (locals.source_t, tendency_t),
-                (locals.source_vapor, tendency_vapor),
-                (locals.source_u, tendency_u),
-                (locals.source_v, tendency_v),
-                (locals.source_liquid_number, tendency_liquid_number),
-                (locals.source_ice_number, tendency_ice_number),
-                (locals.source_liquid, tendency_liquid),
-                (locals.source_ice, tendency_ice),
+                (workspace_source_t, tendency_t),
+                (workspace_source_vapor, tendency_vapor),
+                (workspace_source_u, tendency_u),
+                (workspace_source_v, tendency_v),
+                (workspace_source_liquid_number, tendency_liquid_number),
+                (workspace_source_ice_number, tendency_ice_number),
+                (workspace_source_liquid, tendency_liquid),
+                (workspace_source_ice, tendency_ice),
             ):
                 self._extract_tendency(source=fields[0], tendency=fields[1])

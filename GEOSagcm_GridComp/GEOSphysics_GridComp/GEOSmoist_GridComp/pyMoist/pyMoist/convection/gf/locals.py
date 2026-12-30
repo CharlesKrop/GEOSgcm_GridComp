@@ -7,7 +7,7 @@ from ndsl.dsl.typing import Float
 
 @dataclasses.dataclass
 class GFLocals(LocalState):
-    """Workspace fields prepared for the GF2020 interface."""
+    """Workspace shared by GF preprocessing, cumulus, and postprocessing."""
 
     edge_height_above_surface: Local = dataclasses.field(
         metadata={

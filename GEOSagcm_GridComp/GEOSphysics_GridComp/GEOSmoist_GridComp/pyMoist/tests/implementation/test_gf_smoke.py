@@ -1,9 +1,11 @@
 from dataclasses import fields
 
 import numpy as np
-from ndsl import Backend, NDSLRuntime, QuantityFactory, StencilFactory
+from ndsl import Backend, Local, NDSLRuntime, QuantityFactory, StencilFactory
 from ndsl.boilerplate import get_factories_single_tile_orchestrated
+from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.typing import Float, Int
+from ndsl.stencils.basic_operations_2d import copy_2d
 
 from pyMoist.convection.gf.config import GFConfig
 from pyMoist.convection.gf.locals import GFLocals
@@ -32,6 +34,15 @@ def _set_vertical_profile(quantity, first: float, last: float) -> None:
     quantity.field[:] = np.broadcast_to(profile, storage.shape)
 
 
+class _GFWorkspaceConsumer(NDSLRuntime):
+    def __init__(self, stencil_factory: StencilFactory) -> None:
+        super().__init__(stencil_factory)
+        self._copy = stencil_factory.from_dims_halo(func=copy_2d, compute_dims=[I_DIM, J_DIM, K_DIM])
+
+    def __call__(self, adjusted_area: Local, state: PhysicsState) -> None:
+        self._copy(input=adjusted_area, output=state.grid_data.area)
+
+
 class _GFPreprocessingSmokeDriver(NDSLRuntime):
     """Allocate GF locals in an NDSL runtime and exercise preprocessing."""
 
@@ -45,6 +56,7 @@ class _GFPreprocessingSmokeDriver(NDSLRuntime):
         self._locals = GFLocals.make_locals(quantity_factory)
         saturation_tables = get_saturation_vapor_pressure_table(stencil_factory)
         self._preprocessing = GFPreprocessing(stencil_factory, config, saturation_tables)
+        self._consumer = _GFWorkspaceConsumer(stencil_factory)
 
     def __call__(self, state: PhysicsState) -> None:
         self._preprocessing(
@@ -77,9 +89,7 @@ class _GFPreprocessingSmokeDriver(NDSLRuntime):
             stochastic_multiplier=self._locals.stochastic_multiplier,
             stochastic_multiplier_diagnostic=state.convection_state.gf_state.closure.stochastic_multiplier,
         )
-        # Consume this workspace output so DaCe retains the area-adjustment path
-        # in the small smoke graph.
-        self._preprocessing._copy_2d(input=self._locals.adjusted_area, output=state.grid_data.area)
+        self._consumer(self._locals.adjusted_area, state)
 
 
 def test_gf_preprocessing_smoke() -> None:
@@ -107,3 +117,4 @@ def test_gf_preprocessing_smoke() -> None:
 
     preprocessing_driver = _GFPreprocessingSmokeDriver(stencil_factory, quantity_factory, config)
     preprocessing_driver(state)
+    np.testing.assert_array_equal(state.grid_data.area.view[:], 910000.0)

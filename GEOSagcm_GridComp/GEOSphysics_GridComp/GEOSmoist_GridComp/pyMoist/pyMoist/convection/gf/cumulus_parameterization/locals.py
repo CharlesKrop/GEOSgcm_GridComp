@@ -262,7 +262,7 @@ class PlumeFeedbackLocals:
 
 @dataclasses.dataclass
 class CumulusParameterizationLocals(LocalState):
-    """Workspace for the GF2020 interface and its handoff to the core.
+    """Workspace shared by cumulus preprocessing, the core, and postprocessing.
 
     Three-dimensional driver inputs use bottom-to-top vertical indexing.
     ``dz`` and ``air_density`` retain the host's top-to-bottom indexing.
@@ -1156,7 +1156,7 @@ class CumulusParameterizationLocals(LocalState):
 
 @dataclasses.dataclass
 class CumulusParameterizationTracerLocals(LocalState):
-    """Interface-owned chemistry inputs and outputs, indexed bottom to top."""
+    """Chemistry workspace shared by cumulus phases, indexed bottom to top."""
 
     chemistry: Local = dataclasses.field(
         metadata={
