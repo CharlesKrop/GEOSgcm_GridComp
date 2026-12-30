@@ -56,7 +56,7 @@ def _normalize_int_config_values(config: Any) -> None:
             setattr(config, dataclass_field.name, tuple(Int(item) for item in value))
 
 
-class GF2020Interface(UserCode):
+class GFInterface(UserCode):
     """MAPL bridge for the Python GF implementation."""
 
     def __init__(self) -> None:
@@ -444,4 +444,4 @@ class GF2020Interface(UserCode):
         pass
 
 
-CODE = GF2020Interface()
+CODE = GFInterface()
